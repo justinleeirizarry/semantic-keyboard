@@ -54,17 +54,25 @@ export function startCandidates(lex: Lexicon, rng: () => number = Math.random): 
   return [...picks].map((word) => ({ word, sim: 0, p: null, pitch: lex.rating(word, "pitch"), brightness: lex.rating(word, "brightness") }));
 }
 
+/** How much a candidate suits a key, in nats: fits the chain (model log-probability, or similarity before the
+ *  model is ready) + matches the tone slider + matches the key's pitch. Shared by the engine and the explainer. */
+export function keyScore(c: Candidate, targetPitch: number, settings: Settings) {
+  const tone = (settings.tone - 50) / 50;
+  const chain = c.p !== null ? Math.log(c.p + 1e-6) : 4 * c.sim;
+  const toneFit = TONE_WEIGHT * tone * (c.brightness - 5) / 4;
+  const pitchFit = -PITCH_WEIGHT * ((c.pitch - targetPitch) / 2) ** 2;
+  return { chain, toneFit, pitchFit, total: chain + toneFit + pitchFit };
+}
+
 /** Per-key choice among shared candidates. mode slider = adventurousness (sampling temperature). */
 export function decide(cands: Candidate[], notes: Record<number, string>, settings: Settings, source: Decision["source"],
                        rng: () => number = Math.random): Record<number, Decision> {
   const targets = targetPitches(notes);
-  const tone = (settings.tone - 50) / 50;
   const temp = 0.05 + (settings.mode / 100) * 0.95;
-  const fit = (c: Candidate) => (c.p !== null ? Math.log(c.p + 1e-6) : 4 * c.sim) + TONE_WEIGHT * tone * (c.brightness - 5) / 4;
   const out: Record<number, Decision> = {};
   for (const [k, note] of Object.entries(notes)) {
     const t = targets[Number(k)];
-    const scores = cands.map((c) => fit(c) - PITCH_WEIGHT * ((c.pitch - t) / 2) ** 2);
+    const scores = cands.map((c) => keyScore(c, t, settings).total);
     const max = Math.max(...scores);
     const w = scores.map((s) => Math.exp((s - max) / temp));
     let r = rng() * w.reduce((a, b) => a + b, 0), i = 0;

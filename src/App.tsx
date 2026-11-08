@@ -3,9 +3,10 @@ import Keyboard, { type Sliders } from "./components/Keyboard";
 import NoteDisplay from "./components/NoteDisplay";
 import PlayHistory from "./components/PlayHistory";
 import WordDisplay from "./components/WordDisplay";
+import HowItWorks, { type Explanation } from "./components/HowItWorks";
 import { NOTE_MAPPING } from "./lib/notes";
 import { playNote } from "./engine/audio";
-import type { Candidate, Decision } from "./engine/brain";
+import type { Candidate, Decision, Settings } from "./engine/brain";
 import type { FromWorker, ToWorker } from "./engine/engine.worker";
 
 const MODEL_BASE = import.meta.env.VITE_MODEL_BASE ?? "/model/";
@@ -34,12 +35,17 @@ export default function App() {
   const [currentWord, setCurrentWord] = useState<string | null>(null);
   const [history, setHistory] = useState<PlayedNote[]>([]);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [showHow, setShowHow] = useState(false);
+  const [explain, setExplain] = useState<Explanation | null>(null);
+  const settingsAt = useRef<Record<number, Settings>>({});   // slider settings each step was computed with
+  const ready = useRef<{ candidates: Candidate[]; ms: number; settings: Settings } | null>(null);
 
   /** Ask the worker what every key would play next. */
   const think = useCallback(() => {
     debug().seq = ++seq.current;   // the step the keys are waiting on
-    const msg: ToWorker = { type: "step", seq: seq.current, chain: [...chain.current],
-      settings: { tone: slidersRef.current.tone, mode: slidersRef.current.mode }, notes: NOTE_MAPPING };
+    const settings = { tone: slidersRef.current.tone, mode: slidersRef.current.mode };
+    settingsAt.current[seq.current] = settings;
+    const msg: ToWorker = { type: "step", seq: seq.current, chain: [...chain.current], settings, notes: NOTE_MAPPING };
     worker.current?.postMessage(msg);
   }, []);
 
@@ -56,6 +62,7 @@ export default function App() {
         setStatus((s) => ({ ...s, error: m.message }));
       } else if (m.type === "step" && m.seq === seq.current) {
         decisions.current = m.decisions;
+        ready.current = { candidates: m.candidates, ms: m.ms, settings: settingsAt.current[m.seq] };
         Object.assign(debug(), { decisions: m.decisions,
           step: { seq: m.seq, source: m.source, candidates: m.candidates, ms: m.ms } });
         // the chain has scattered (model says incoherent and the words are far apart): start a new phrase
@@ -76,6 +83,8 @@ export default function App() {
     const note = NOTE_MAPPING[index];
     playNote(note, slidersRef.current.volume);
     if (!d) return;   // still loading the word list
+    const r = ready.current;
+    if (r) setExplain({ note, chain: [...chain.current], decision: d, candidates: r.candidates, settings: r.settings, thinkMs: r.ms });
     chain.current = [...chain.current, d.word];
     Object.assign(debug(), { chain: chain.current, lastDecision: d });
     setCurrentNote(note);
@@ -114,7 +123,18 @@ export default function App() {
         <h1 className="text-[5rem] md:text-[6rem] lg:text-[8rem] font-bold text-foreground tracking-tighter leading-none px-2 animate-in fade-in-0 duration-700 delay-100 fill-mode-backwards">
           Semantic Keyboard
         </h1>
-        <p className="text-xs text-neutral-400 mt-2" data-testid="status">{statusText}</p>
+        <p className="text-xs text-neutral-400 mt-2">
+          <span data-testid="status">{statusText}</span> ·{" "}
+          <button type="button" className="underline underline-offset-2" onClick={() => setShowHow((v) => !v)}
+            aria-expanded={showHow}>how it works</button>
+        </p>
+        {showHow && (
+          <div className="mx-auto mt-4 max-w-xl px-4 text-left lg:fixed lg:right-6 lg:top-6 lg:z-50 lg:mt-0 lg:w-[26rem]
+                          lg:max-h-[70vh] lg:overflow-auto lg:rounded-xl lg:border lg:border-neutral-200 lg:bg-background/95
+                          lg:p-5 lg:shadow-lg lg:backdrop-blur">
+            <HowItWorks x={explain} />
+          </div>
+        )}
       </div>
       <div className={`display-container sticky top-0 z-30 w-full flex justify-center transition-all duration-300 bg-background ${isScrolled ? "py-0.5 md:py-2" : "py-1 md:py-8"}`}>
         <div className="flex items-center gap-3 sm:gap-4 md:gap-8 justify-center px-4">

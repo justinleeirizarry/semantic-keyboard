@@ -40,4 +40,12 @@ test("plays words with the model, low keys lower than high keys", async ({ page 
   expect(played.slice(1).every((p) => p.source === "model")).toBe(true); // model drove every step after the first
   const avg = (k: string) => played.filter((p) => p.key === k && !isNaN(p.pitch)).reduce((s, p, _, a) => s + p.pitch / a.length, 0);
   expect(avg("low")).toBeLessThan(avg("high"));
+
+  // the explainer shows the last press: its chain, the chosen word marked, and the model's view of each candidate
+  await page.getByRole("button", { name: "how it works" }).click();
+  const panel = page.getByTestId("how-it-works");
+  await expect(panel).toContainText(`▶ ${chain.at(-1)}`);
+  await expect(panel).toContainText(chain.slice(-4, -1).join(" → "));
+  await expect(panel).toContainText("the model judged every candidate");
+  await page.screenshot({ path: "tests/e2e/how-it-works.png", fullPage: false });
 });
