@@ -10,8 +10,8 @@ test("plays words with the model, low keys lower than high keys", async ({ page 
   await expect(page.getByTestId("status")).toHaveText("model ready", { timeout: 90_000 });
   const modelMs = Date.now() - t0;
   // this test checks absolute mode (low keys, low words); relational mode has its own test
-  await page.getByTestId("mapping").click();
-  await expect(page.getByTestId("mapping")).toContainText("absolute");
+  await page.getByRole("button", { name: "Pitch", exact: true }).click();
+  await expect(page.getByTestId("mapping")).toContainText("Each key has its own tone");
 
   const low = page.getByRole("button", { name: "White key 1", exact: true });
   const high = page.getByRole("button", { name: "White key 17", exact: true });
@@ -48,7 +48,9 @@ test("plays words with the model, low keys lower than high keys", async ({ page 
   await page.getByRole("button", { name: "how it works" }).click();
   const panel = page.getByTestId("how-it-works");
   await expect(panel).toContainText(`▶ ${chain.at(-1)}`);
-  await expect(panel).toContainText(chain.slice(-4, -1).join(" → "));
-  await expect(panel).toContainText("the model judged every candidate");
+  await expect(page.getByTestId("story")).toContainText(`"${chain.at(-2)}"`);     // looked for words near the previous word
+  await expect(page.getByTestId("story")).toContainText("The model liked these best");
+  await expect(page.getByTestId("rings")).toBeVisible();
+  await expect(page.getByTestId("contour")).toContainText(chain.at(-1)!);
   await page.screenshot({ path: "tests/e2e/how-it-works.png", fullPage: false });
 });

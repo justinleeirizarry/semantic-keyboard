@@ -3,15 +3,24 @@ import Keyboard, { type Sliders } from "./components/Keyboard";
 import NoteDisplay from "./components/NoteDisplay";
 import PlayHistory from "./components/PlayHistory";
 import WordDisplay from "./components/WordDisplay";
+import ContourChart, { type ContourPoint } from "./components/ContourChart";
 import HowItWorks, { type Explanation } from "./components/HowItWorks";
 import { NOTE_MAPPING } from "./lib/notes";
 import { playNote } from "./engine/audio";
-import type { Candidate, Decision, Mapping, Settings } from "./engine/brain";
+import { midi, type Band, type Candidate, type Decision, type Mapping, type Settings } from "./engine/brain";
 import type { FromWorker, ToWorker } from "./engine/engine.worker";
 
 const MODEL_BASE = import.meta.env.VITE_MODEL_BASE ?? "/model/";
 
-interface PlayedNote { note: string; word: string; timestamp: number }
+interface PlayedNote { note: string; word: string; timestamp: number; tag?: string }
+
+const BAND_LABEL: Record<Band, string> = { close: "small move", medium: "medium move", far: "big jump" };
+const KEY_PLACE = (register: number) =>
+  register < 2.5 ? "far left" : register < 4.5 ? "left side" : register < 5.5 ? "middle" : register < 7.5 ? "right side" : "far right";
+const MODE_TEXT: Record<Mapping, string> = {
+  relational: "How far you move between keys picks the word: stay close and the words stay similar, jump across the keyboard and they leap somewhere new. Moving right makes words brighter, moving left darker.",
+  absolute: "Each key has its own tone: keys on the left pick deep, dark words, keys on the right light, bright ones.",
+};
 interface StepInfo { seq: number; source: string; candidates: Candidate[]; ms: number }
 
 declare global {
@@ -34,6 +43,7 @@ export default function App() {
   const [currentNote, setCurrentNote] = useState<string | null>(null);
   const [currentWord, setCurrentWord] = useState<string | null>(null);
   const [history, setHistory] = useState<PlayedNote[]>([]);
+  const [contour, setContour] = useState<ContourPoint[]>([]);
   const [isScrolled, setIsScrolled] = useState(false);
   const [showHow, setShowHow] = useState(false);
   const [mapping, setMapping] = useState<Mapping>("relational");
@@ -98,7 +108,12 @@ export default function App() {
     Object.assign(debug(), { chain: chain.current, lastDecision: d });
     setCurrentNote(note);
     setCurrentWord(d.word);
-    setHistory((h) => [...h, { note, word: d.word, timestamp: Date.now() }]);
+    const s = d.step, n = s ? Math.abs(s.semitones) : 0;
+    const tag = s ? (n === 0 ? "same key" : `${n} key${n > 1 ? "s" : ""} ${s.semitones > 0 ? "right" : "left"} · ${BAND_LABEL[s.band]}`)
+      : d.source === "start" ? "first note" : KEY_PLACE(d.targetPitch);
+    setHistory((h) => [...h, { note, word: d.word, timestamp: Date.now(), tag }]);
+    const c = r?.candidates.find((x) => x.word === d.word);
+    setContour((pts) => [...pts, { note, midi: midi(note), word: d.word, tone: c ? (c.pitch + c.brightness) / 2 : 5 }]);
     think();
   };
 
@@ -114,6 +129,7 @@ export default function App() {
       prevNote.current = null;
       debug().chain = chain.current;
       setHistory([]);
+      setContour([]);
       setCurrentNote(null);
       setCurrentWord(null);
       think();
@@ -136,14 +152,22 @@ export default function App() {
         </h1>
         <p className="text-xs text-neutral-400 mt-2">
           <span data-testid="status">{statusText}</span> ·{" "}
-          <button type="button" className="underline underline-offset-2" data-testid="mapping"
-            onClick={() => { const m = mapping === "relational" ? "absolute" : "relational";
-                             setMapping(m); mappingRef.current = m; think(); }}>
-            {mapping === "relational" ? "relational: the melody's shape steers the words" : "absolute: low keys, low words"}
-          </button> ·{" "}
+
           <button type="button" className="underline underline-offset-2" onClick={() => setShowHow((v) => !v)}
             aria-expanded={showHow}>how it works</button>
         </p>
+        <div className="mt-4 flex flex-col items-center gap-2 px-4">
+          <div className="inline-flex rounded-full border border-neutral-300 p-0.5 text-sm" role="group" aria-label="Key mapping">
+            {(["relational", "absolute"] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={mapping === m}
+                className={`rounded-full px-4 py-1 ${mapping === m ? "bg-foreground text-background" : "text-muted-foreground"}`}
+                onClick={() => { setMapping(m); mappingRef.current = m; think(); }}>
+                {m === "relational" ? "Melody" : "Pitch"}
+              </button>
+            ))}
+          </div>
+          <p className="max-w-xl text-xs text-muted-foreground" data-testid="mapping">{MODE_TEXT[mapping]}</p>
+        </div>
         {showHow && (
           <div className="mx-auto mt-4 max-w-xl px-4 text-left lg:fixed lg:right-6 lg:top-6 lg:z-50 lg:mt-0 lg:w-[26rem]
                           lg:max-h-[70vh] lg:overflow-auto lg:rounded-xl lg:border lg:border-neutral-200 lg:bg-background/95
@@ -151,6 +175,11 @@ export default function App() {
             <HowItWorks x={explain} />
           </div>
         )}
+      </div>
+      <div className="w-full flex justify-center px-4 mt-2">
+        <div className="w-full max-w-[680px]">
+          <ContourChart points={contour} />
+        </div>
       </div>
       <div className={`display-container sticky top-0 z-30 w-full flex justify-center transition-all duration-300 bg-background ${isScrolled ? "py-0.5 md:py-2" : "py-1 md:py-8"}`}>
         <div className="flex items-center gap-3 sm:gap-4 md:gap-8 justify-center px-4">

@@ -6,6 +6,7 @@ interface PlayedNote {
   note: string;
   word: string;
   timestamp: number;
+  tag?: string;      // the step that chose the word (Melody) or the key's register (Pitch)
 }
 
 interface PlayHistoryProps {
@@ -62,6 +63,11 @@ export default function PlayHistory({ history }: PlayHistoryProps) {
                 <span className="text-foreground font-medium text-3xl">
                   {item.word}
                 </span>
+                {item.tag && (
+                  <span className="text-muted-foreground text-xs whitespace-nowrap self-center" data-testid="step-tag">
+                    {item.tag}
+                  </span>
+                )}
               </div>
             ))}
           </div>

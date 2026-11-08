@@ -25,7 +25,13 @@ const show = (ps: Played[]) => ps.map((p) => `${p.word}${p.source === "start" ? 
 test("the melody's shape shapes the word path", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("status")).toHaveText("model ready", { timeout: 90_000 });
-  await expect(page.getByTestId("mapping")).toContainText("relational");
+  await expect(page.getByTestId("mapping")).toContainText("How far you move between keys picks the word");
+
+  // the history tags each word with the step that chose it: C4 -> F4 is +5 semitones, a related idea
+  await page.getByRole("button", { name: "White key 1", exact: true }).click();          // C4
+  await page.waitForFunction(() => window.__pt1?.step?.seq === window.__pt1?.seq);
+  await page.getByRole("button", { name: "White key 4", exact: true }).click();          // F4
+  await expect(page.getByTestId("step-tag").first()).toHaveText("5 keys right · medium move");
 
   const white = (i: number) => `White key ${i}`;
   const repeat = await play(page, Array(7).fill(white(1)));
@@ -42,15 +48,15 @@ test("the melody's shape shapes the word path", async ({ page }) => {
 
   // the explainer describes the last step of the falling scale: D4 -> C4, a close step down
   await page.getByRole("button", { name: "how it works" }).click();
-  await expect(page.getByTestId("step")).toContainText("D4 → C4: -2 semitones");
-  await expect(page.getByTestId("step")).toContainText("close association");
-  await expect(page.getByTestId("step")).toContainText("lower and darker");
+  await expect(page.getByTestId("story")).toContainText("You moved 2 keys to the left: a small move.");
+  await expect(page.getByTestId("story")).toContainText("a little darker");
+  await expect(page.getByTestId("rings")).toBeVisible();
   await page.screenshot({ path: "tests/e2e/relational-how.png" });
   await page.getByRole("button", { name: "how it works" }).click();
 
   // the same scale in absolute mode, for the synonym comparison
-  await page.getByTestId("mapping").click();
-  await expect(page.getByTestId("mapping")).toContainText("absolute");
+  await page.getByRole("button", { name: "Pitch", exact: true }).click();
+  await expect(page.getByTestId("mapping")).toContainText("Each key has its own tone");
   const absScale = await play(page, [1, 2, 3, 4, 5, 6, 7, 8].map(white));
   const syn = (ps: Played[]) => ps.slice(1).filter((p) => p.sim > 0.55).length / (ps.length - 1);
   const rel = [...repeat, ...leaps, ...scale, ...falling].filter((p) => p.source !== "start");
