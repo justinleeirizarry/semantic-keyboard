@@ -64,8 +64,13 @@ The Playwright tests are the "agent testing" harness: they press keys, read `win
    `model_card.md` as its page. Point the app at it with `VITE_MODEL_BASE`. Use versioned paths and long-lived cache
    headers. First visit downloads ~31 MB raw (~25 MB compressed): model 23 MB, onnxruntime wasm 14.8 MB raw
    (3.9 MB gzipped), vectors 3.7 MB. Optional: int8 vectors (~1.9 MB).
-2. **Name the model** (left open on purpose). Ideas discussed: Semitone (semantic + semitone; favourite so far),
-   Interval, Motif. It becomes the HF repo name and the model card title; the app stays "PT-1 Semantic Keyboard".
+2. **Name the model** (left open on purpose). It becomes the HF repo name and the model card title; the app stays
+   "PT-1 Semantic Keyboard". Ideas: **Osgood** (Charles Osgood, *The Measurement of Meaning*, 1957: words placed in a
+   "semantic space" along good-bad / strong-weak / active-passive directions -- the ancestors of the valence /
+   dominance / arousal ratings the model learned; Claude's favourite), **Saussure** ("in language there are only
+   differences": meaning as relations, the user's thesis), **Firth** ("you shall know a word by the company it
+   keeps"), Köhler / Maluma / Takete (bouba-kiki, sound-shape correspondence), Semitone (semantic + semitone).
+   Check Hugging Face and GitHub for clashes before choosing.
 3. **Phone check**: layout (the page now has the chart between title and word) and think-ahead speed on a phone.
 4. **Tuning by ear with the user**: band edges, direction strength (`DIRECTION_WEIGHT` in `brain.ts`), the mode
    slider's randomness. Some far leaps land oddly (e.g. "waffle").
