@@ -59,11 +59,20 @@ The Playwright tests are the "agent testing" harness: they press keys, read `win
 
 ## Next steps, in order
 
+**No more training is required**: the model (v5) is done. Retraining appears below only as an optional fix (item 6);
+the "proposed next" lists in `pt1-system-one/HANDOFF.md` are history, not a to-do list.
+
 1. **Hosting** (needs the user present for accounts). Decided shape: app on **Cloudflare Pages** (own domain,
    free, no bandwidth limits), model bundle on **Hugging Face Hub** (free, versioned, CORS ready) with
    `model_card.md` as its page. Point the app at it with `VITE_MODEL_BASE`. Use versioned paths and long-lived cache
    headers. First visit downloads ~31 MB raw (~25 MB compressed): model 23 MB, onnxruntime wasm 14.8 MB raw
    (3.9 MB gzipped), vectors 3.7 MB. Optional: int8 vectors (~1.9 MB).
+   **Hugging Face checklist:** user logs in once (`hf auth login`, their token -- never paste it into the chat);
+   create the repo `<user>/<model-name>`; upload `export/pt1-v5/*` plus `model_card.md` as `README.md` (fill in the
+   name; licence field is CC BY-NC-SA 4.0 unless the user changes it); optionally the fp32 `runs/minilm_v5_s0/onnx/
+   model.onnx` (91 MB) for fine-tuning; never upload `data/props.npy` or anything else derived from the Warriner
+   ratings. Point the app at a pinned revision: `VITE_MODEL_BASE=https://huggingface.co/<user>/<repo>/resolve/<commit>/`.
+   Optional: publish the Claude word ratings (`data/llm_labels/`) as a dataset repo -- check Anthropic's terms first.
 2. **Name the model** (left open on purpose). It becomes the HF repo name and the model card title; the app stays
    "PT-1 Semantic Keyboard". Ideas: **Osgood** (Charles Osgood, *The Measurement of Meaning*, 1957: words placed in a
    "semantic space" along good-bad / strong-weak / active-passive directions -- the ancestors of the valence /
