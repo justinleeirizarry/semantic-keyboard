@@ -95,7 +95,7 @@ function Rings({ x, rows }: { x: Explanation; rows: Row[] }) {
         const r = { close: 62, medium: 112, far: 162 }[b];
         return (
           <g key={b} opacity={b === step.band ? 1 : 0.35}>
-            <circle cx={C} cy={C - 20} r={r} fill="none" className="stroke-neutral-300" strokeDasharray="3 4" />
+            <circle cx={C} cy={C - 20} r={r} fill="none" stroke="var(--rule)" strokeDasharray="3 4" />
             <text x={C + r * 0.71 + 4} y={C - 20 - r * 0.71} fontSize="10" className="fill-muted-foreground">{RING[b]}</text>
           </g>
         );
@@ -106,12 +106,13 @@ function Rings({ x, rows }: { x: Explanation; rows: Row[] }) {
         const phi = Math.max(-1, Math.min(1, move(r.c) / 10)) * (Math.PI * 0.42);
         const side = i % 2 ? -1 : 1;
         const rr = radius(r.c);
-        const cx = C + side * rr * Math.cos(phi), cy = C - 20 - rr * Math.sin(phi);
+        const cx = Math.max(30, Math.min(S - 30, C + side * rr * Math.cos(phi)));
+        const cy = Math.max(26, Math.min(S - 62, C - 20 - rr * Math.sin(phi)));
         const chosen = r.c.word === x.decision.word;
         const faded = step ? !r.inPool : false;
         return (
           <g key={r.c.word} opacity={faded ? 0.2 : 1}>
-            <circle cx={cx} cy={cy} r={chosen ? 6 : 2.5 + (r.share ?? 0) * 12} className={chosen ? "fill-foreground" : "fill-neutral-400"} />
+            <circle cx={cx} cy={cy} r={chosen ? 6 : 2.5 + (r.share ?? 0) * 12} fill={chosen ? "var(--accent)" : "var(--faint)"} stroke="var(--background)" strokeWidth={chosen ? 2 : 0} />
             {labelled.has(r.c.word) && (
               <text x={cx} y={cy - 8} textAnchor="middle" fontSize={chosen ? 13 : 11} fontWeight={chosen ? 700 : 400}
                     className={chosen ? "fill-foreground" : "fill-muted-foreground"}>{r.c.word}</text>
@@ -134,9 +135,9 @@ function Numbers({ x, rows }: { x: Explanation; rows: Row[] }) {
     <details className="text-xs">
       <summary className="cursor-pointer text-muted-foreground">Show the numbers</summary>
       <p className="mt-2 text-muted-foreground">
-        {step ? `${step.semitones > 0 ? "+" : ""}${step.semitones} semitones → ${RING[step.band]} band (similarity ${BANDS[step.band][0]}–${BANDS[step.band][1]}). `
-              : `Key target tone ${x.decision.targetPitch.toFixed(1)} / 9. `}
-        {x.decision.source === "model" ? `Model time ${Math.round(x.thinkMs)} ms.` : ""}
+        {step ? `${Math.abs(step.semitones) === 0 ? "Same key" : `${Math.abs(step.semitones)} key${Math.abs(step.semitones) > 1 ? "s" : ""} ${step.semitones > 0 ? "right" : "left"}`}, so it looked among "${RING[step.band]}" words: ${BANDS[step.band][0]}–${BANDS[step.band][1]} alike, where 1 is the same word. `
+              : `This key wants a tone of ${x.decision.targetPitch.toFixed(1)} out of 9 (1 darkest, 9 brightest). `}
+        {x.decision.source === "model" ? `The model took ${Math.round(x.thinkMs)} ms.` : "The model hadn't finished, so these are similarity scores."}
       </p>
       <table className="mt-1 w-full text-left tabular-nums">
         <thead className="text-muted-foreground">
@@ -159,7 +160,7 @@ function Numbers({ x, rows }: { x: Explanation; rows: Row[] }) {
         </tbody>
       </table>
       <p className="mt-1 text-muted-foreground">
-        score = log(model probability{step ? " within the band" : ""}) + {step ? "movement in tone the way the melody moved" : "fit to the key's tone"} + tone slider.
+        Score = how much the model liked the word{step ? " (against the others in its group)" : ""} + {step ? "how well its tone moves the way your melody moved" : "how well it fits the key's tone"} + the tone slider. Highest score plays.
       </p>
     </details>
   );

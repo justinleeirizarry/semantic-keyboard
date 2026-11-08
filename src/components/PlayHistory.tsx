@@ -1,78 +1,28 @@
+// Every note played so far, newest first: the note, the word it played, and what the move did.
+import type { PlayedNote } from "../App";
 
-import { gsap } from "gsap";
-import { useEffect, useRef } from "react";
-
-interface PlayedNote {
-  note: string;
-  word: string;
-  timestamp: number;
-  tag?: string;      // the step that chose the word (Melody) or the key's register (Pitch)
-}
-
-interface PlayHistoryProps {
-  history: PlayedNote[];
-  currentNote: string | null;
-}
-
-export default function PlayHistory({ history }: PlayHistoryProps) {
-  const recentHistory = [...history].reverse();
-  const historyItemsRef = useRef<HTMLDivElement>(null);
-  const prevLengthRef = useRef(0);
-
-  // Animate only the new item when history changes
-  useEffect(() => {
-    if (
-      historyItemsRef.current &&
-      recentHistory.length > prevLengthRef.current
-    ) {
-      const newItem = historyItemsRef.current.children[0]; // First child is newest (reversed)
-      if (newItem) {
-        gsap.fromTo(
-          newItem,
-          { opacity: 0, y: -10 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.3,
-            ease: "power2.out",
-          },
-        );
-      }
-    }
-    prevLengthRef.current = recentHistory.length;
-  }, [recentHistory.length]);
-
+export default function PlayHistory({ history }: { history: PlayedNote[] }) {
+  const recent = [...history].reverse();
   return (
-    <div className="flex flex-col">
-      <div className="space-y-2 md:space-y-3 pb-2 md:pb-4">
-        {recentHistory.length === 0 ? (
-          <p className="text-neutral-400 text-xs sm:text-sm text-center">
-            Play a key to start...
-          </p>
-        ) : (
-          <div ref={historyItemsRef}>
-            {recentHistory.map((item) => (
-              <div
-                key={item.timestamp}
-                className="flex items-center gap-2 sm:gap-3 text-sm py-1.5 sm:py-2"
-              >
-                <span className="font-mono text-muted-foreground text-3xl font-medium flex-shrink-0">
-                  {item.note}
-                </span>
-                <span className="text-muted-foreground">→</span>
-                <span className="text-foreground font-medium text-3xl">
-                  {item.word}
-                </span>
-                {item.tag && (
-                  <span className="text-muted-foreground text-xs whitespace-nowrap self-center" data-testid="step-tag">
-                    {item.tag}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+    <ol className="flex w-full flex-col">
+      {recent.map((item, i) => (
+        // one grid per row with a fixed note column, so notes and words line up down the list.
+        // Only the newest row fades in (a quick, opacity-only fade: this happens on every key press).
+        <li
+          key={item.timestamp}
+          className={`grid grid-cols-[2.75rem_minmax(0,1fr)] sm:grid-cols-[3.5rem_minmax(0,1fr)] items-baseline py-1.5 sm:py-2
+                      border-b border-rule last:border-b-0 ${i === 0 ? "animate-in fade-in-0 duration-150" : ""}`}
+        >
+          <span className="text-muted-foreground text-xl sm:text-2xl font-semibold tabular-nums">{item.note}</span>
+          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
+            <span className="text-foreground font-medium text-2xl sm:text-3xl break-words">{item.word}</span>
+            {item.tag && (
+              <span className="text-muted-foreground text-xs whitespace-nowrap" data-testid="step-tag">{item.tag}</span>
+            )}
+            {item.bySimilarity && <span className="text-muted-foreground text-xs whitespace-nowrap">by similarity</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
