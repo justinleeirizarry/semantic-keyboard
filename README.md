@@ -9,13 +9,13 @@ that scores options for a question in one pass, plus per-word ratings and word v
 
 ## How a key press works
 
-1. **Candidates:** the last word's 48 nearest neighbours among 6,132 playable words (ConceptNet Numberbatch vectors),
+1. **Candidates:** the last word's 32 nearest neighbours among 6,132 playable words (ConceptNet Numberbatch vectors),
    minus recent words and words sharing a stem.
 2. **Model:** "Which word should the next key play?" over those candidates -> a probability each.
 3. **Per key:** each key re-ranks the same candidates by pitch fit (C4 low ... E6 high, from the ratings table) and
    the tone slider (dark <-> bright); the mode slider sets how adventurous the pick is.
 4. **Think ahead:** a Web Worker does 1-3 right after each note, so a press just looks up a ready answer. Until the
-   model has loaded, or if you play faster than it thinks (~0.5-0.7 s), keys use an instant similarity-based pick.
+   model has loaded, or if you play faster than it thinks (~0.4-0.5 s), keys use an instant similarity-based pick.
 5. Every 4 notes, the model's coherence check plus the spread of the recent words decide whether to start a new
    phrase.
 

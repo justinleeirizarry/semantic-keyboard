@@ -21,7 +21,7 @@ export const midi = (note: string) => {
   return 12 * (Number(m[2]) + 1) + NOTE_ORDER[m[1]];
 };
 
-export const K = 48;               // candidates per step
+export const K = 32;               // candidates per step (48 -> 32: ~same pitch fit, 1.01 -> 1.04 rating points off target)
 const PITCH_WEIGHT = 0.6;          // nats per (pitch-rating difference / 2)^2
 const TONE_WEIGHT = 1.0;           // nats at full slider, per brightness-rating unit / 4
 const RECENT = 12;                 // words that may not repeat
