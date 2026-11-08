@@ -69,7 +69,10 @@ The Playwright tests are the "agent testing" harness: they press keys, read `win
    "semantic space" along good-bad / strong-weak / active-passive directions -- the ancestors of the valence /
    dominance / arousal ratings the model learned; Claude's favourite), **Saussure** ("in language there are only
    differences": meaning as relations, the user's thesis), **Firth** ("you shall know a word by the company it
-   keeps"), Köhler / Maluma / Takete (bouba-kiki, sound-shape correspondence), Semitone (semantic + semitone).
+   keeps"), Köhler / Maluma / Takete (bouba-kiki, sound-shape correspondence), Semitone (semantic + semitone),
+   **Brier** (Glenn Brier, 1950, the Brier score for probability forecasts: names the model's calibrated, honest
+   confidence -- the System One contract; if chosen, add the Brier score to the evals, which so far report ECE and
+   NLL only).
    Check Hugging Face and GitHub for clashes before choosing.
 3. **Phone check**: layout (the page now has the chart between title and word) and think-ahead speed on a phone.
 4. **Tuning by ear with the user**: band edges, direction strength (`DIRECTION_WEIGHT` in `brain.ts`), the mode
