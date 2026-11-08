@@ -9,15 +9,25 @@ that scores options for a question in one pass, plus per-word ratings and word v
 
 ## How a key press works
 
-1. **Candidates:** the last word's 32 nearest neighbours among 6,132 playable words (ConceptNet Numberbatch vectors),
-   minus recent words and words sharing a stem.
-2. **Model:** "Which word should the next key play?" over those candidates -> a probability each.
-3. **Per key:** each key re-ranks the same candidates by pitch fit (C4 low ... E6 high, from the ratings table) and
-   the tone slider (dark <-> bright); the mode slider sets how adventurous the pick is.
-4. **Think ahead:** a Web Worker does 1-3 right after each note, so a press just looks up a ready answer. Until the
-   model has loaded, or if you play faster than it thinks (~0.4-0.5 s), keys use an instant similarity-based pick.
-5. Every 4 notes, the model's coherence check plus the spread of the recent words decide whether to start a new
-   phrase.
+Two key mappings (toggle under the title):
+
+**Relational (default): the melody's shape steers the words.** The interval from the previous key sets the step.
+Its size picks a band of similarity to the last word -- repeat or step (<= 2 semitones) = close association
+(0.30-0.55), 3-6 semitones = related idea (0.18-0.30), 7+ = distant leap (0.08-0.18); bands calibrated on real
+associations (`pt1-system-one/tools/calibrate_bands.py`); nothing above 0.55, the synonym zone. Its direction pulls
+pitch and brightness up or down. Measured by an agent playing patterns (`tests/e2e/relational.pw.ts`): repeated notes
+stay close (similarity ~0.42), octave leaps jump (~0.13), rising scales lift every step, and synonym-zone picks drop
+from 29-71% (absolute mode) to 0%.
+
+**Absolute: low keys, low words.** Each key wants a fixed pitch (C4 low ... E6 high); candidates are the last word's
+32 nearest neighbours.
+
+In both: the model answers "Which word should the next key play?" over the candidates (relational mode compares
+candidates within each band, so leaps aren't penalised for being far), and the tone slider tilts dark <-> bright, the
+mode slider sets how adventurous the pick is. A Web Worker thinks ahead after every note, so a press just looks up a
+ready answer (~0.4-0.5 s of thinking per note); until the model has loaded, or if you play faster, keys use an
+instant similarity-based pick. "How it works" shows, for the last press, the step, the candidates, the model's view
+and the final score.
 
 ## Run
 

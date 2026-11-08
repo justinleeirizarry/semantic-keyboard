@@ -9,6 +9,9 @@ test("plays words with the model, low keys lower than high keys", async ({ page 
   const lexiconMs = Date.now() - t0;
   await expect(page.getByTestId("status")).toHaveText("model ready", { timeout: 90_000 });
   const modelMs = Date.now() - t0;
+  // this test checks absolute mode (low keys, low words); relational mode has its own test
+  await page.getByTestId("mapping").click();
+  await expect(page.getByTestId("mapping")).toContainText("absolute");
 
   const low = page.getByRole("button", { name: "White key 1", exact: true });
   const high = page.getByRole("button", { name: "White key 17", exact: true });

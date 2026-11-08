@@ -6,7 +6,7 @@ import WordDisplay from "./components/WordDisplay";
 import HowItWorks, { type Explanation } from "./components/HowItWorks";
 import { NOTE_MAPPING } from "./lib/notes";
 import { playNote } from "./engine/audio";
-import type { Candidate, Decision, Settings } from "./engine/brain";
+import type { Candidate, Decision, Mapping, Settings } from "./engine/brain";
 import type { FromWorker, ToWorker } from "./engine/engine.worker";
 
 const MODEL_BASE = import.meta.env.VITE_MODEL_BASE ?? "/model/";
@@ -36,16 +36,21 @@ export default function App() {
   const [history, setHistory] = useState<PlayedNote[]>([]);
   const [isScrolled, setIsScrolled] = useState(false);
   const [showHow, setShowHow] = useState(false);
+  const [mapping, setMapping] = useState<Mapping>("relational");
+  const mappingRef = useRef<Mapping>("relational");
+  const prevNote = useRef<string | null>(null);   // the step to the next key is measured from here
   const [explain, setExplain] = useState<Explanation | null>(null);
   const settingsAt = useRef<Record<number, Settings>>({});   // slider settings each step was computed with
-  const ready = useRef<{ candidates: Candidate[]; ms: number; settings: Settings } | null>(null);
+  const ready = useRef<{ candidates: Candidate[]; ms: number; settings: Settings;
+                          last?: { pitch: number; brightness: number } } | null>(null);
 
   /** Ask the worker what every key would play next. */
   const think = useCallback(() => {
     debug().seq = ++seq.current;   // the step the keys are waiting on
-    const settings = { tone: slidersRef.current.tone, mode: slidersRef.current.mode };
+    const settings = { tone: slidersRef.current.tone, mode: slidersRef.current.mode, mapping: mappingRef.current };
     settingsAt.current[seq.current] = settings;
-    const msg: ToWorker = { type: "step", seq: seq.current, chain: [...chain.current], settings, notes: NOTE_MAPPING };
+    const msg: ToWorker = { type: "step", seq: seq.current, chain: [...chain.current], settings, notes: NOTE_MAPPING,
+                            prevNote: chain.current.length ? prevNote.current : null };
     worker.current?.postMessage(msg);
   }, []);
 
@@ -62,12 +67,14 @@ export default function App() {
         setStatus((s) => ({ ...s, error: m.message }));
       } else if (m.type === "step" && m.seq === seq.current) {
         decisions.current = m.decisions;
-        ready.current = { candidates: m.candidates, ms: m.ms, settings: settingsAt.current[m.seq] };
+        ready.current = { candidates: m.candidates, ms: m.ms, settings: settingsAt.current[m.seq], last: m.last };
         Object.assign(debug(), { decisions: m.decisions,
           step: { seq: m.seq, source: m.source, candidates: m.candidates, ms: m.ms } });
-        // the chain has scattered (model says incoherent and the words are far apart): start a new phrase
-        if (m.coherence && m.coherence.pYes < 0.35 && m.coherence.spread < 0.2) {
+        // the chain has scattered (model says incoherent and the words are far apart): start a new phrase.
+        // Absolute mode only: in relational mode leaps scatter the chain on purpose.
+        if (mappingRef.current === "absolute" && m.coherence && m.coherence.pYes < 0.35 && m.coherence.spread < 0.2) {
           chain.current = chain.current.slice(-1);
+          debug().chain = chain.current;
           think();
         }
       }
@@ -84,8 +91,10 @@ export default function App() {
     playNote(note, slidersRef.current.volume);
     if (!d) return;   // still loading the word list
     const r = ready.current;
-    if (r) setExplain({ note, chain: [...chain.current], decision: d, candidates: r.candidates, settings: r.settings, thinkMs: r.ms });
+    if (r) setExplain({ note, prevNote: prevNote.current, chain: [...chain.current], decision: d, candidates: r.candidates,
+                        settings: r.settings, thinkMs: r.ms, last: r.last });
     chain.current = [...chain.current, d.word];
+    prevNote.current = note;
     Object.assign(debug(), { chain: chain.current, lastDecision: d });
     setCurrentNote(note);
     setCurrentWord(d.word);
@@ -102,6 +111,8 @@ export default function App() {
   const onButton = (id: string) => {
     if (id === "clear" || id === "reset") {
       chain.current = [];
+      prevNote.current = null;
+      debug().chain = chain.current;
       setHistory([]);
       setCurrentNote(null);
       setCurrentWord(null);
@@ -125,6 +136,11 @@ export default function App() {
         </h1>
         <p className="text-xs text-neutral-400 mt-2">
           <span data-testid="status">{statusText}</span> ·{" "}
+          <button type="button" className="underline underline-offset-2" data-testid="mapping"
+            onClick={() => { const m = mapping === "relational" ? "absolute" : "relational";
+                             setMapping(m); mappingRef.current = m; think(); }}>
+            {mapping === "relational" ? "relational: the melody's shape steers the words" : "absolute: low keys, low words"}
+          </button> ·{" "}
           <button type="button" className="underline underline-offset-2" onClick={() => setShowHow((v) => !v)}
             aria-expanded={showHow}>how it works</button>
         </p>
