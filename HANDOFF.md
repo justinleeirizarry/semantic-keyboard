@@ -55,7 +55,10 @@ npx playwright test               # an agent plays the real app (smoke + melody 
 
 The Playwright tests are the "agent testing" harness: they press keys, read `window.__pt1`, and check behaviour
 (e.g. `tests/e2e/relational.pw.ts` plays repeated notes, leaps and scales and measures the word paths). They need a
-1920x1080 viewport (the keyboard is wider than 1280 px).
+1920x1080 viewport (the keyboard is wider than 1280 px). Playwright and its Chromium are already installed on the
+user's Mac. To test a deployed copy instead of a local build: `PT1_URL=https://<site> npx playwright test`. For the
+phone check, Playwright's device emulation (e.g. `devices["iPhone 15"]`) covers layout and touch; real speed needs a
+real phone. Screenshots (`page.screenshot`) can be read back to check layouts visually.
 
 ## Next steps, in order
 
