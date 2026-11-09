@@ -16,7 +16,7 @@ export const ECHO_K = 16;          // best-matching moves handed to the model (8
 export const MIN_MOTIF = 2;        // intervals that must repeat (one interval alone repeats all the time)
 const MAX_MOTIF = 8;               // longer repeats count as this long (keeps the search cheap)
 const MIN_MOVE = 0.2;              // a remembered move smaller than this (in rating standard deviations) has no shape
-const MIN_MATCH = 0.3;             // if no word matches the move at least this well, play a normal step
+export const MIN_MATCH = 0.5;      // only words that match the move at least this well can echo; none -> a normal step
 
 const COMPARATIVE: Record<string, string> = {
   dark: "darker", bright: "brighter", cold: "colder", warm: "warmer", calm: "calmer", energetic: "more energetic",
@@ -91,8 +91,8 @@ export function echoPlans(lex: Lexicon, chain: string[], played: string[], notes
         if (pool.length === ECHO_POOL) break;
       }
       pool.sort((x, y) => y.match - x.match);
-      const top = pool.slice(0, ECHO_K);
-      if (top.length && top[0].match >= MIN_MATCH) {
+      const top = pool.filter((p) => p.match >= MIN_MATCH).slice(0, ECHO_K);   // a weak match isn't an echo
+      if (top.length) {
         id = groups.size;
         towards.set(at, describeMove(lex, move));
         for (const { j, match } of top)

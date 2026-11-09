@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Lexicon } from "../src/engine/lexicon";
 import { bandCandidates, decideRelational, midi } from "../src/engine/brain";
-import { describeMove, ECHO_K, echoPlans, findMotif, hasShape, moveMatch } from "../src/engine/echo";
+import { describeMove, ECHO_K, echoPlans, findMotif, hasShape, MIN_MATCH, moveMatch } from "../src/engine/echo";
 
 const M = (f: string) => new URL(`../public/model/${f}`, import.meta.url);
 const bin = (f: string) => { const b = readFileSync(M(f)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -82,6 +82,7 @@ describe("move matching", () => {
       const group = candidates.filter((c) => c.group === plans[0].group);
       expect(group.length).toBeLessThanOrEqual(ECHO_K);
       for (const c of group) expect(c.band).toBe("medium");   // +3 keys: a medium move, like the original
+      for (const c of group) expect(c.match).toBeGreaterThanOrEqual(MIN_MATCH);   // no weak echoes
       const last = { pitch: lex.rating(chain.at(-1)!, "pitch"), brightness: lex.rating(chain.at(-1)!, "brightness") };
       const d = decideRelational([...bandCandidates(lex, chain), ...candidates], notes, "F#4", last, { tone: 50, mode: 0, mapping: "relational" }, "fallback", rng, plans);
       expect(d[0].echo).toBeDefined();

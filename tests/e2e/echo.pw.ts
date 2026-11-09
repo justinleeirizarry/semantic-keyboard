@@ -39,18 +39,24 @@ test("a repeated motif repeats the shape of the word path", async ({ page }) => 
   const match = mean(echoes.map((n) => n.echo!.match)), base = mean(echoes.map((n) => n.groupMean!));
   const ms = all.slice(1).map((n) => n.ms);
   console.log(`echoes: ${echoes.length} of ${5 * 4} expected | move match ${match.toFixed(2)} ` +
-              `(average of its 16 shortlisted words ${base.toFixed(2)}; a random word at that distance ~0.0) | think-ahead median ${ms.sort((a, b) => a - b)[ms.length >> 1].toFixed(0)} ms`);
+              `(average of its shortlist ${base.toFixed(2)}; a random word at that distance ~0.0) | think-ahead median ${ms.sort((a, b) => a - b)[ms.length >> 1].toFixed(0)} ms`);
 
   // in each later statement the 3rd note continues a 2-step repeat and the 4th a 3-step one: 4 echoes per run
   expect(echoes.length).toBeGreaterThanOrEqual(5 * 4 * 0.75);
   // a random word at the same distance matches ~0.0 (pt1-system-one experiment 3); the shortlist average is printed
-  // for interest only: those 16 are already the best matches, so it varies too much run to run to test against
+  // for interest only: the shortlist holds the best matches already, so it varies too much run to run to test against
   expect(match).toBeGreaterThan(0.6);
+  expect(echoes.every((n) => n.echo!.match >= 0.5)).toBe(true);   // a weak match plays as a normal step
 
-  // the explainer tells the echo story for the last note (an echo)
+  // the explainer tells the echo story only when the last note really echoed (a match under 0.5 plays normally)
   await page.getByRole("button", { name: "how it works" }).click();
-  await expect(page.getByTestId("story")).toContainText("You repeated a 4-note pattern from earlier in your tune.");
-  await expect(page.getByTestId("echo")).toContainText("Back then,");
+  if (all.at(-1)!.echo) {
+    await expect(page.getByTestId("story")).toContainText("You repeated a 4-note pattern from earlier in your tune.");
+    await expect(page.getByTestId("echo")).toContainText("Back then,");
+  } else {
+    await expect(page.getByTestId("story")).toContainText("You moved");
+    await expect(page.getByTestId("echo")).toHaveCount(0);
+  }
   await page.waitForTimeout(400);   // let the panel finish fading in
   await page.screenshot({ path: "tests/e2e/echo-how.png" });
 });

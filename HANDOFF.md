@@ -105,13 +105,15 @@ the "proposed next" lists in `pt1-system-one/HANDOFF.md` are history, not a to-d
       more than 2 keys): plain scales and same-key runs keep the normal rule, else falling scales stopped darkening.
       Echoing keys choose among the 16 of the band's 60 nearest words whose move best matches the remembered one,
       score = model log p within those 16 + 5 x move match + tone (`ECHO_K`, `ECHO_WEIGHT`); a normal step if the
-      remembered move is tiny (< 0.2) or nothing matches (< 0.3). Echo candidates ride in the same model call; the
+      remembered move is tiny (< 0.2) or no word matches at least 0.5 (`MIN_MATCH`: only words matching >= 0.5 can
+      echo, so the panel never claims a weak echo). Echo candidates ride in the same model call; the
       worker now caches the model's score per word, so only new words are scored. Decisions carry `echo`
       (`window.__pt1`), and the "how it works" panel tells the echo story ("You repeated a 4-note pattern ... Back
       then, "dark" went to "pink": brighter and happier. So it made almost exactly the same move from ...").
       Results: unit move match 0.85 (no model); agent test (`tests/e2e/echo.pw.ts`, C E D G then the same shape
-      from F and G, 5 runs) 20/20 echoes, move match 0.70-0.84 across runs; think-ahead median ~0.6-0.7 s (was
-      ~0.4-0.5). **Not done:** taking normal keys' direction from the learned directions instead of the pitch +
+      from F and G, 5 runs) 18/20 echoes (the rest fell below 0.5 and played normal steps), move match 0.79-0.84.
+      Think-ahead, same session, same phrase: echoes off 550 ms median, K=8 579 ms, K=16 590 ms -- echoes cost
+      ~30-40 ms; the earlier "0.4-0.5 s" came from a different test, so phone speed is a phone-check question. **Not done:** taking normal keys' direction from the learned directions instead of the pitch +
       brightness ratings -- it changes tuned behaviour, so do it as its own change, measured with
       `relational.pw.ts`. The bundle needs `word_directions.*` (without them echoes are simply off).
    4. **Map view (outside the keyboard):** the word path drawn on two named axes from the directions (e.g.
