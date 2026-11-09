@@ -2,8 +2,9 @@
 // next ("think ahead"). Posts a similarity-only answer at once, then the model's answer when it's ready.
 import * as ort from "onnxruntime-web/wasm";   // CPU-only build: no WebGPU code or wasm
 import { WordPieceTokenizer } from "./tokenizer";
-import { Scorer } from "./scorer";
+import { Scorer, softmax } from "./scorer";
 import { Lexicon } from "./lexicon";
+import { echoPlans } from "./echo";
 import {
   bandCandidates, candidates, chainState, COHERENCE_QUESTION, decide, decideRelational, NEXT_QUESTION, spread,
   startCandidates, type Candidate, type Decision, type Settings,
@@ -11,7 +12,8 @@ import {
 
 export type ToWorker =
   | { type: "init"; base: string }
-  | { type: "step"; seq: number; chain: string[]; settings: Settings; notes: Record<number, string>; prevNote: string | null };
+  | { type: "step"; seq: number; chain: string[]; settings: Settings; notes: Record<number, string>; prevNote: string | null;
+      played: string[] };   // the note each chain word was played on (for echoes)
 export type FromWorker =
   | { type: "ready"; part: "lexicon" | "model"; ms: number }
   | { type: "error"; message: string }
@@ -21,18 +23,22 @@ export type FromWorker =
 
 let lex: Lexicon | null = null;
 let scorer: Scorer | null = null;
-const cache = new Map<string, number[]>();   // chain context -> model probabilities over its candidates
+const cache = new Map<string, Map<string, number>>();   // chain context -> model logit per word
 const post = (m: FromWorker) => postMessage(m);
 
 async function init(base: string) {
   const t0 = performance.now();
   const get = (f: string) => fetch(base + f);
-  const [ratings, vectors, vecData] = await Promise.all([
+  // the named directions are optional: without them (an older bundle) echoes are simply off
+  const optional = <T,>(p: Promise<T>) => p.catch(() => null);
+  const [ratings, vectors, vecData, dirMeta, dirData] = await Promise.all([
     get("word_ratings.json").then((r) => r.json()),
     get("word_vectors.json").then((r) => r.json()),
     get("word_vectors.bin").then((r) => r.arrayBuffer()),
+    optional(get("word_directions.json").then((r) => (r.ok ? r.json() : null))),
+    optional(get("word_directions.bin").then((r) => (r.ok ? r.arrayBuffer() : null))),
   ]);
-  lex = new Lexicon(ratings, vectors, vecData);
+  lex = new Lexicon(ratings, vectors, vecData, dirMeta && dirData ? { meta: dirMeta, data: dirData } : null);
   post({ type: "ready", part: "lexicon", ms: performance.now() - t0 });
 
   ort.env.wasm.numThreads = 1;   // no cross-origin isolation needed; thinking ahead hides the latency
@@ -46,7 +52,8 @@ async function init(base: string) {
   post({ type: "ready", part: "model", ms: performance.now() - t0 });
 }
 
-async function step(seq: number, chain: string[], settings: Settings, notes: Record<number, string>, prevNote: string | null) {
+async function step(seq: number, chain: string[], settings: Settings, notes: Record<number, string>, prevNote: string | null,
+                    played: string[]) {
   if (!lex) return;
   const l = lex;
   const t0 = performance.now();
@@ -60,21 +67,28 @@ async function step(seq: number, chain: string[], settings: Settings, notes: Rec
   const relational = settings.mapping === "relational" && prevNote !== null;
   const lastWord = chain[chain.length - 1];
   const last = { pitch: l.rating(lastWord, "pitch"), brightness: l.rating(lastWord, "brightness") };
-  const cands = relational ? bandCandidates(l, chain) : candidates(l, chain);
+  // keys that continue a repeated motif echo an earlier move; their candidates ride along in the same list
+  const echo = relational ? echoPlans(l, chain, played, notes) : { plans: {}, candidates: [] };
+  const cands = relational ? [...bandCandidates(l, chain), ...echo.candidates] : candidates(l, chain);
   const choose = (source: Decision["source"]) => relational
-    ? decideRelational(cands, notes, prevNote!, last, settings, source)
+    ? decideRelational(cands, notes, prevNote!, last, settings, source, Math.random, echo.plans)
     : decide(cands, notes, settings, source);
   post({ type: "step", seq, chain, source: "fallback", decisions: choose("fallback"), candidates: cands,
          ms: performance.now() - t0, last });
   if (!scorer || cands.length === 0) return;
 
-  const key = `${relational ? "rel" : "abs"}|${chain.slice(-3).join("|")}`;
-  let probs = cache.get(key);
-  if (!probs) {
-    probs = await scorer.ask(chainState(chain), NEXT_QUESTION, cands.map((c) => c.word), "choice");
-    cache.set(key, probs);
+  // only words the model hasn't scored in this context yet go to it
+  const ctx = chainState(chain);
+  if (cache.size > 300) cache.clear();
+  const known = cache.get(ctx) ?? new Map<string, number>();
+  cache.set(ctx, known);
+  const fresh = [...new Set(cands.map((c) => c.word))].filter((w) => !known.has(w));
+  if (fresh.length) {
+    const lg = await scorer.logits(ctx, NEXT_QUESTION, fresh, "choice");
+    fresh.forEach((w, i) => known.set(w, lg[i]));
   }
-  cands.forEach((c, i) => (c.p = probs![i]));
+  const probs = softmax(cands.map((c) => known.get(c.word)!));
+  cands.forEach((c, i) => (c.p = probs[i]));
   let coherence;
   if (chain.length >= 4 && chain.length % 4 === 0) {
     const last = chain.slice(-4);
@@ -89,7 +103,7 @@ onmessage = async (e: MessageEvent<ToWorker>) => {
   const m = e.data;
   try {
     if (m.type === "init") await init(m.base);
-    else if (m.type === "step") await step(m.seq, m.chain, m.settings, m.notes, m.prevNote);
+    else if (m.type === "step") await step(m.seq, m.chain, m.settings, m.notes, m.prevNote, m.played ?? []);
   } catch (err) {
     post({ type: "error", message: String(err) });
   }

@@ -3,6 +3,9 @@
 
 export interface RatingsJson { dims: string[]; words: Record<string, (number | null)[]> }
 export interface VectorsJson { dim: number; dtype: "float16"; words: string[] }
+/** Each word's position along a few named directions (brightness, warmth, energy, weight, mood), learned from the
+ *  ratings; float32, words x dims, same word order as the vectors. A step's "move" is the difference of positions. */
+export interface DirectionsJson { dims: string[]; labels: Record<string, [string, string]>; dtype: "float32"; count: number }
 
 /** IEEE 754 half -> float. */
 function halfToFloat(h: number): number {
@@ -19,8 +22,11 @@ export class Lexicon {
   private ratings: (number | null)[][];
   private vecs: Float32Array;
   readonly dim: number;
+  /** Named directions, or null when the bundle has none (echoes are then off). */
+  readonly directions: { dims: string[]; labels: Record<string, [string, string]>; pos: Float32Array } | null;
 
-  constructor(ratings: RatingsJson, vectors: VectorsJson, vectorData: ArrayBuffer) {
+  constructor(ratings: RatingsJson, vectors: VectorsJson, vectorData: ArrayBuffer,
+              directions?: { meta: DirectionsJson; data: ArrayBuffer } | null) {
     this.words = vectors.words;
     this.index = new Map(this.words.map((w, i) => [w, i]));
     this.dimIdx = new Map(ratings.dims.map((d, i) => [d, i]));
@@ -29,6 +35,18 @@ export class Lexicon {
     const half = new Uint16Array(vectorData);
     this.vecs = new Float32Array(half.length);
     for (let i = 0; i < half.length; i++) this.vecs[i] = halfToFloat(half[i]);
+    const pos = directions ? new Float32Array(directions.data) : null;
+    this.directions = directions && pos && directions.meta.count === this.words.length
+      && pos.length === this.words.length * directions.meta.dims.length
+      ? { dims: directions.meta.dims, labels: directions.meta.labels, pos } : null;
+  }
+
+  /** The move from word a to word b along the named directions (empty when there are none). */
+  move(a: number, b: number): number[] {
+    const d = this.directions;
+    if (!d) return [];
+    const n = d.dims.length;
+    return Array.from({ length: n }, (_, k) => d.pos[b * n + k] - d.pos[a * n + k]);
   }
 
   /** Rating 1-9 (5 when missing). */

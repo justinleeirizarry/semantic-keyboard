@@ -40,6 +40,7 @@ export default function App() {
   const worker = useRef<Worker | null>(null);
   const seq = useRef(0);
   const chain = useRef<string[]>([]);
+  const played = useRef<string[]>([]);   // the note each chain word was played on (the melody, for echoes)
   const decisions = useRef<Record<number, Decision>>({});
   const [sliders, setSliders] = useState<Sliders>({ mode: 30, volume: 50, tone: 50 });
   const slidersRef = useRef(sliders);
@@ -95,7 +96,7 @@ export default function App() {
     const settings = { tone: slidersRef.current.tone, mode: slidersRef.current.mode, mapping: mappingRef.current };
     settingsAt.current[seq.current] = settings;
     const msg: ToWorker = { type: "step", seq: seq.current, chain: [...chain.current], settings, notes: NOTE_MAPPING,
-                            prevNote: chain.current.length ? prevNote.current : null };
+                            prevNote: chain.current.length ? prevNote.current : null, played: [...played.current] };
     worker.current?.postMessage(msg);
   }, []);
 
@@ -120,6 +121,7 @@ export default function App() {
         // Absolute mode only: in relational mode leaps scatter the chain on purpose.
         if (mappingRef.current === "absolute" && m.coherence && m.coherence.pYes < 0.35 && m.coherence.spread < 0.2) {
           chain.current = chain.current.slice(-1);
+          played.current = played.current.slice(-1);
           debug().chain = chain.current;
           think();
         } else if (waiting.current.length) {
@@ -153,6 +155,7 @@ export default function App() {
     explained.current.push(x);
     setExplain(x);
     chain.current = [...chain.current, d.word];
+    played.current = [...played.current, note];
     prevNote.current = note;
     setLastKey(index);
     Object.assign(debug(), { chain: chain.current, lastDecision: d });
@@ -176,6 +179,7 @@ export default function App() {
   const clearAll = () => {
     waiting.current = [];
     chain.current = [];
+    played.current = [];
     prevNote.current = null;
     debug().chain = chain.current;
     setHistory([]);
@@ -193,6 +197,7 @@ export default function App() {
     waiting.current = [];
     const rest = history.slice(0, -1), prev = rest.at(-1);
     chain.current = chain.current.slice(0, -1);
+    played.current = played.current.slice(0, -1);
     prevNote.current = prev?.note ?? null;
     debug().chain = chain.current;
     setHistory(rest);

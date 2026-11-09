@@ -1,7 +1,7 @@
 // "How it works": for the last key press, a plain-words story of what the keyboard looked for, a picture of the
 // words it could have played around the previous word (closer = more similar, higher = brighter), and the numbers
 // for anyone curious.
-import { BANDS, keyScore, stepScore, type Band, type Candidate, type Decision, type Settings } from "../engine/brain";
+import { BANDS, echoScore, keyScore, poolFor, stepScore, type Band, type Candidate, type Decision, type Settings } from "../engine/brain";
 
 export interface Explanation {
   note: string;
@@ -25,17 +25,24 @@ const toneWord = (register: number) =>
 interface Row { c: Candidate; total: number; share: number | null; inPool: boolean }
 
 function rowsFor(x: Explanation): Row[] {
-  const step = x.decision.step;
-  const pool = step ? x.candidates.filter((c) => c.band === step.band) : x.candidates;
+  const step = x.decision.step, echo = x.decision.echo;
+  const pool = step ? poolFor(x.candidates, step.band, echo) : x.candidates;
   const z = pool.every((c) => c.p !== null) ? pool.reduce((a, c) => a + c.p!, 0) : null;
-  return x.candidates.map((c) => {
+  // the key's own pool, then the other normal candidates (faded); other echoes' words and repeats are left out
+  const inPoolWords = new Set(pool.map((c) => c.word));
+  const shown = [...pool, ...x.candidates.filter((c) => c.group === undefined && !inPoolWords.has(c.word))];
+  return shown.map((c) => {
     const inPool = pool.includes(c);
+    const lp = z && inPool ? Math.log(c.p! / z + 1e-6) : null;
     const total = step && x.last
-      ? stepScore(c, z && inPool ? Math.log(c.p! / z + 1e-6) : null, step.semitones, x.last, x.settings).total
+      ? (echo && inPool ? echoScore(c, lp, x.settings) : stepScore(c, lp, step.semitones, x.last, x.settings)).total
       : keyScore(c, x.decision.targetPitch, x.settings).total;
     return { c, total, share: z && inPool ? c.p! / z : null, inPool };
   });
 }
+
+const matchWords = (m: number) => (m >= 0.8 ? "almost exactly the same move" : m >= 0.6 ? "much the same move" : "a similar move");
+const andList = (xs: string[]) => xs.join(" and ");
 
 // One type scale for the whole panel: a 17px lead, 14px body, 12px section headings and captions.
 const HEADING = "text-xs font-semibold text-muted-foreground";
@@ -53,6 +60,19 @@ function Story({ x }: { x: Explanation }) {
       </section>
     );
   const n = step ? Math.abs(step.semitones) : 0;
+  const echo = x.decision.echo;
+  if (echo)
+    return (
+      <section className="flex flex-col gap-2" data-testid="story">
+        <p className="text-[17px] font-medium leading-snug text-balance">
+          You repeated a <b className="font-semibold">{echo.length + 1}-note pattern</b> from earlier in your tune.
+        </p>
+        <p className="text-sm leading-relaxed text-muted-foreground text-pretty" data-testid="echo">
+          Back then, <b className="font-semibold text-foreground">"{echo.from[0]}"</b> went to <b className="font-semibold text-foreground">"{echo.from[1]}"</b>
+          {echo.towards.length > 0 && <>: {andList(echo.towards)}</>}. So it made {matchWords(echo.match)} from <b className="font-semibold text-foreground">"{lastWord}"</b>.
+        </p>
+      </section>
+    );
   return (
     <section className="flex flex-col gap-2" data-testid="story">
       {step ? (
@@ -196,7 +216,7 @@ function Picture({ x, rows }: { x: Explanation; rows: Row[] }) {
 }
 
 function Numbers({ x, rows }: { x: Explanation; rows: Row[] }) {
-  const step = x.decision.step;
+  const step = x.decision.step, echo = x.decision.echo;
   const shown = rows.filter((r) => r.inPool).sort((a, b) => b.total - a.total).slice(0, 8);
   const moveOf = (c: Candidate) => x.last ? (c.pitch - x.last.pitch) + (c.brightness - x.last.brightness) : 0;
   return (
@@ -217,7 +237,7 @@ function Numbers({ x, rows }: { x: Explanation; rows: Row[] }) {
           <thead className="text-muted-foreground">
             <tr className="border-b border-rule">
               <th className="py-1 font-medium">Word</th><th className="py-1 font-medium">Model</th>
-              <th className="py-1 font-medium">{step ? "Tone move" : "Tone"}</th><th className="py-1 text-right font-medium">Score</th>
+              <th className="py-1 font-medium">{echo ? "Same move" : step ? "Tone move" : "Tone"}</th><th className="py-1 text-right font-medium">Score</th>
             </tr>
           </thead>
           <tbody>
@@ -225,14 +245,14 @@ function Numbers({ x, rows }: { x: Explanation; rows: Row[] }) {
               <tr key={c.word} className={`border-b border-rule/60 last:border-b-0 ${c.word === x.decision.word ? "font-semibold text-accent" : ""}`}>
                 <td className="py-1">{c.word}</td>
                 <td className="py-1">{share !== null ? `${(share * 100).toFixed(0)}%` : <span className="text-muted-foreground">alike {c.sim.toFixed(2)}</span>}</td>
-                <td className="py-1">{step ? `${moveOf(c) > 0 ? "+" : ""}${moveOf(c)}` : c.pitch}</td>
+                <td className="py-1">{echo ? `${Math.round((c.match ?? 0) * 100)}%` : step ? `${moveOf(c) > 0 ? "+" : ""}${moveOf(c)}` : c.pitch}</td>
                 <td className="py-1 text-right">{total.toFixed(1)}</td>
               </tr>
             ))}
           </tbody>
         </table>
         <p className="leading-relaxed text-muted-foreground">
-          Score = how much the model liked the word{step ? " (against the others in its group)" : ""} + {step ? "how well its tone moves the way your melody moved" : "how well it fits the key's tone"} + the tone slider. The highest score plays.
+          Score = how much the model liked the word{step ? " (against the others in its group)" : ""} + {echo ? "how closely it repeats the earlier move (brightness, warmth, energy, weight and mood)" : step ? "how well its tone moves the way your melody moved" : "how well it fits the key's tone"} + the tone slider. The highest score plays.
         </p>
       </div>
     </details>

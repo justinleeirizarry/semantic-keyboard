@@ -88,20 +88,32 @@ the "proposed next" lists in `pt1-system-one/HANDOFF.md` are history, not a to-d
      often LWOW-linked words (29% vs 38% for the current app).
 
    *Plan:*
-   1. **Tuning experiment first** (offline, extend `experiment_offsets2.py`): sweep the weight between move match and
-      the model's judgement (now 3.0) and the number of candidates; pick the setting that keeps move match high
-      (~0.7) while bringing the LWOW-linked rate back towards ~38%. Also check multi-step motifs (3-4 notes), not
-      just single steps.
-   2. **Ship the directions:** compute the 5 direction vectors in `pt1-system-one` (new tool, e.g.
-      `tools/export_directions.py`), add `word_directions.bin/.json` to the bundle (each playable word's position
-      on the 5 directions: 6,132 x 5 numbers), and credit them in the model card (derived from Claude ratings +
-      Numberbatch: CC BY-SA 4.0 like the vectors).
-   3. **Engine (`src/engine/`):** record every step as (interval, 5-d move). Detect a repeated motif: the last 2+
-      intervals match an earlier stretch of the melody, in any key. For keys that continue a remembered motif, aim
-      at the remembered move: candidates = neighbours at the step's distance band whose move best matches, the model
-      picks the most sensible (weight from step 1). Other keys keep Melody mode's behaviour, but with direction
-      taken from the learned directions instead of the single brightness rating. Fallback to the normal step when
-      no candidate matches well.
+   1. **Tuning experiment: done** (`pt1-system-one/tools/experiment_offsets3.py`, output in
+      `eval/experiment_offsets3.txt`). The "38%" target was wrong: the app's normal step, rebuilt on the same steps,
+      links 28%. Settings (K = best-matching words the model chooses among, w = weight of move match vs the model):
+      - **Default: K=16, w=5.** Single steps: move match 0.71, linked 26% (about the normal step's 28%). Motifs:
+        whole-shape match 0.68 (3 notes) / 0.69 (4 notes), linked 21-22%.
+      - **Stronger option for tuning by ear: K=8, w=5.** Single steps 0.74 / 22% linked; motifs 0.70-0.71 / 17%.
+      - The shape holds over 3-4 note motifs (no drift). Linked % has about +-2-3 points of noise.
+   2. **Ship the directions: done.** `pt1-system-one/tools/export_directions.py` writes `word_directions.bin`
+      (float32, 6,132 x 5, same order as `word_vectors.json`) and `word_directions.json` (dims, plain labels, fit r)
+      into `export/pt1-v5/`; copied into `public/model/`. Order: brightness, warmth, arousal (energy), weight,
+      valence (mood), in rating standard deviations. Credited in the model card and LICENSE (CC BY-SA 4.0).
+   3. **Engine: done (branch `echo`).** `src/engine/echo.ts`: the app sends the note of every chain word
+      (`played`); for each key, `findMotif` looks for the longest repeat (2-8 intervals, any key, earliest first
+      statement wins) of the last intervals ending with that key. A repeat must have a shape (a turn, or a jump of
+      more than 2 keys): plain scales and same-key runs keep the normal rule, else falling scales stopped darkening.
+      Echoing keys choose among the 16 of the band's 60 nearest words whose move best matches the remembered one,
+      score = model log p within those 16 + 5 x move match + tone (`ECHO_K`, `ECHO_WEIGHT`); a normal step if the
+      remembered move is tiny (< 0.2) or nothing matches (< 0.3). Echo candidates ride in the same model call; the
+      worker now caches the model's score per word, so only new words are scored. Decisions carry `echo`
+      (`window.__pt1`), and the "how it works" panel tells the echo story ("You repeated a 4-note pattern ... Back
+      then, "dark" went to "pink": brighter and happier. So it made almost exactly the same move from ...").
+      Results: unit move match 0.85 (no model); agent test (`tests/e2e/echo.pw.ts`, C E D G then the same shape
+      from F and G, 5 runs) 20/20 echoes, move match 0.70-0.84 across runs; think-ahead median ~0.6-0.7 s (was
+      ~0.4-0.5). **Not done:** taking normal keys' direction from the learned directions instead of the pitch +
+      brightness ratings -- it changes tuned behaviour, so do it as its own change, measured with
+      `relational.pw.ts`. The bundle needs `word_directions.*` (without them echoes are simply off).
    4. **Map view (outside the keyboard):** the word path drawn on two named axes from the directions (e.g.
       dark <-> bright, calm <-> energetic), the same axes for every player, so a repeated shape visibly repeats;
       repeated motifs drawn in matching colours, the melody's shape alongside. Ask the user where it goes on the
@@ -116,7 +128,7 @@ the "proposed next" lists in `pt1-system-one/HANDOFF.md` are history, not a to-d
    bandwidth limits), model bundle on **Hugging Face Hub** (free, versioned, CORS ready) with `model_card.md` as its
    page. Point the app at it with `VITE_MODEL_BASE`. First visit downloads ~31 MB raw (~25 MB compressed).
    **Hugging Face checklist:** user logs in once (`hf auth login`, their token -- never paste it into the chat);
-   create the repo `<user>/<model-name>`; upload `export/pt1-v5/*`, `LICENSE`, and `model_card.md` as `README.md`
+   create the repo `<user>/<model-name>`; upload `export/pt1-v5/*` (including `word_directions.*`), `LICENSE`, and `model_card.md` as `README.md`
    (fill in the name); optionally the fp32 `runs/minilm_v5_s0/onnx/model.onnx` (91 MB); never upload
    `data/props.npy` or anything else derived from the Warriner norms. Point the app at a pinned revision:
    `VITE_MODEL_BASE=https://huggingface.co/<user>/<repo>/resolve/<commit>/`.

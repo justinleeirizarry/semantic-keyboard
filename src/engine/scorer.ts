@@ -21,6 +21,12 @@ export class Scorer {
   }
 
   async ask(state: string, question: string, options: string[], type: QuestionType = "choice"): Promise<number[]> {
+    return softmax(await this.logits(state, question, options, type));
+  }
+
+  /** Temperature-scaled logits, one per option. Each option is scored on its own, so these can be cached per option
+   *  and a softmax over any subset gives the same answer as asking about that subset. */
+  async logits(state: string, question: string, options: string[], type: QuestionType = "choice"): Promise<number[]> {
     const text = `${state} ${question}`.trim();
     const encs = options.map((o) => this.tokenizer.encodePair(text, o));
     const len = Math.max(...encs.map((e) => e.ids.length));
@@ -38,10 +44,13 @@ export class Scorer {
       attention_mask: new this.Tensor("int64", mask, [n, len]),
       token_type_ids: new this.Tensor("int64", types, [n, len]),
     });
-    const logits = Array.from(out.logits.data as Float32Array, (x) => x / this.temps[type]);
-    const max = Math.max(...logits);
-    const exp = logits.map((x) => Math.exp(x - max));
-    const sum = exp.reduce((a, b) => a + b, 0);
-    return exp.map((x) => x / sum);
+    return Array.from(out.logits.data as Float32Array, (x) => x / this.temps[type]);
   }
+}
+
+export function softmax(logits: number[]): number[] {
+  const max = Math.max(...logits);
+  const exp = logits.map((x) => Math.exp(x - max));
+  const sum = exp.reduce((a, b) => a + b, 0);
+  return exp.map((x) => x / sum);
 }

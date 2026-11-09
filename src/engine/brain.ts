@@ -13,11 +13,17 @@ export const COHERENCE_QUESTION = "Is this word chain still coherent?";
 
 export type Mapping = "relational" | "absolute";
 export interface Settings { tone: number; mode: number; mapping: Mapping } // sliders 0-100, key mapping
-export interface Candidate { word: string; sim: number; p: number | null; pitch: number; brightness: number; band?: Band }
+export interface Candidate {
+  word: string; sim: number; p: number | null; pitch: number; brightness: number; band?: Band;
+  group?: number; match?: number;   // echo candidates: which remembered move they replay, and how well (cosine)
+}
 export interface StepShape { semitones: number; band: Band }
+/** A key that continues a repeated motif replays the move from word `from[0]` to `from[1]` (chain step `at`). */
+export interface EchoPlan { group: number; at: number; length: number; from: [string, string]; towards: string[] }   // towards: plain words for the move, biggest first ("brighter", "calmer")
 export interface Decision {
   key: number; note: string; word: string; targetPitch: number; score: number;
   source: "model" | "fallback" | "start"; step?: StepShape;
+  echo?: EchoPlan & { match: number };
 }
 export interface Step { chain: string[]; candidates: Candidate[]; decisions: Record<number, Decision>; source: Decision["source"] }
 
@@ -136,24 +142,47 @@ export function stepScore(c: Candidate, bandLogP: number | null, semitones: numb
   return { chain, dirFit, toneFit, total: chain + dirFit + toneFit };
 }
 
+export const ECHO_WEIGHT = 5;      // nats per unit of move match (cosine) for echoing keys (experiment_offsets3.py)
+
+/** How much a candidate suits an echoing key, in nats: fits the chain (model log-probability renormalised within the
+ *  echo group) + how well its move matches the remembered one + tone. */
+export function echoScore(c: Candidate, groupLogP: number | null, settings: Settings) {
+  const tone = (settings.tone - 50) / 50;
+  const chain = groupLogP ?? 2 * c.sim;
+  const shapeFit = ECHO_WEIGHT * (c.match ?? 0);
+  const toneFit = TONE_WEIGHT * tone * (c.brightness - 5) / 4;
+  return { chain, shapeFit, toneFit, total: chain + shapeFit + toneFit };
+}
+
+/** The candidates a relational key chooses among: its echo group if it continues a motif, else its band. */
+export function poolFor(cands: Candidate[], band: Band, echo?: EchoPlan): Candidate[] {
+  const pool = echo ? cands.filter((c) => c.group === echo.group) : cands.filter((c) => c.band === band && c.group === undefined);
+  return pool.length ? pool : cands.filter((c) => c.group === undefined);
+}
+
 export function decideRelational(cands: Candidate[], notes: Record<number, string>, prevNote: string,
                                  last: { pitch: number; brightness: number }, settings: Settings,
-                                 source: Decision["source"], rng: () => number = Math.random): Record<number, Decision> {
+                                 source: Decision["source"], rng: () => number = Math.random,
+                                 echoes: Record<number, EchoPlan> = {}): Record<number, Decision> {
   const temp = 0.05 + (settings.mode / 100) * 0.95;
   const out: Record<number, Decision> = {};
   for (const [k, note] of Object.entries(notes)) {
     const semitones = midi(note) - midi(prevNote);
     const band = bandFor(semitones);
-    const pool = cands.filter((c) => c.band === band);
-    const use = pool.length ? pool : cands;
+    const echo = echoes[Number(k)];
+    const use = poolFor(cands, band, echo);
+    if (!use.length) continue;
     const z = use.every((c) => c.p !== null) ? use.reduce((a, c) => a + c.p!, 0) : null;
-    const scores = use.map((c) => stepScore(c, z ? Math.log(c.p! / z + 1e-6) : null, semitones, last, settings).total);
+    const scores = use.map((c) => {
+      const lp = z ? Math.log(c.p! / z + 1e-6) : null;
+      return (echo ? echoScore(c, lp, settings) : stepScore(c, lp, semitones, last, settings)).total;
+    });
     const max = Math.max(...scores);
     const w = scores.map((s) => Math.exp((s - max) / temp));
     let r = rng() * w.reduce((a, b) => a + b, 0), i = 0;
     while (i < w.length - 1 && (r -= w[i]) > 0) i++;
     out[Number(k)] = { key: Number(k), note, word: use[i].word, targetPitch: NaN, score: scores[i], source,
-                       step: { semitones, band } };
+                       step: { semitones, band }, ...(echo ? { echo: { ...echo, match: use[i].match ?? 0 } } : {}) };
   }
   return out;
 }
