@@ -17,6 +17,9 @@ export interface PlayedNote { key: number; note: string; word: string; timestamp
 
 // The demo phrase: the idea in nine notes. Small steps stay close, a leap jumps away, a falling run darkens,
 // a leap down lands somewhere new. White-key indices.
+// A press whose step only has the similarity answer so far waits this long for the model's, silently: the note
+// sounds at once, only its word may appear a moment later.
+const WORD_WAIT_MS = 250;
 const DEMO = [4, 4, 5, 4, 12, 11, 10, 9, 1];
 
 const BAND_LABEL: Record<Band, string> = { close: "small move", medium: "medium move", far: "big jump" };
@@ -87,6 +90,9 @@ export default function App() {
   // the wrong key), so it sounds at once and its word waits here until the answer comes.
   const decidedFor = useRef(-1);          // the step the current decisions answer
   const waiting = useRef<number[]>([]);   // keys pressed before their step was answered
+  const decidedBy = useRef<"start" | "fallback" | "model">("start");   // who answered the current step
+  const waitStart = useRef(0);            // when the first waiting key started waiting
+  const modelReady = useRef(false);
   const [explain, setExplain] = useState<Explanation | null>(null);
   const explained = useRef<(Explanation | null)[]>([]);   // one per history entry, so undo restores the panel
   const settingsAt = useRef<Record<number, Settings>>({});   // slider settings each step was computed with
@@ -110,6 +116,7 @@ export default function App() {
       const m = e.data;
       if (m.type === "ready") {
         setStatus((s) => ({ ...s, [m.part]: true }));
+        if (m.part === "model") modelReady.current = true;
         if (m.dims) setDims(m.dims);
         debug().status[m.part] = true;
         think();
@@ -118,6 +125,7 @@ export default function App() {
       } else if (m.type === "step" && m.seq === seq.current) {
         decisions.current = m.decisions;
         decidedFor.current = m.seq;
+        decidedBy.current = m.source;
         ready.current = { candidates: m.candidates, ms: m.ms, settings: settingsAt.current[m.seq], last: m.last };
         Object.assign(debug(), { decisions: m.decisions,
           step: { seq: m.seq, source: m.source, candidates: m.candidates, ms: m.ms } });
@@ -128,8 +136,8 @@ export default function App() {
           played.current = played.current.slice(-1);
           debug().chain = chain.current;
           think();
-        } else if (waiting.current.length) {
-          commitRef.current(waiting.current.shift()!);   // play the next waiting press's word
+        } else {
+          flushRef.current();   // give the next waiting press its word, if it may have it now
         }
       }
     };
@@ -143,9 +151,24 @@ export default function App() {
   const onKeyPress = (index: number, fromDemo = false) => {
     if (!fromDemo) demoRun.current++;
     playNote(NOTE_MAPPING[index], slidersRef.current.volume);
-    if (decidedFor.current !== seq.current || waiting.current.length) waiting.current.push(index);
-    else commit(index);
+    if (!waiting.current.length) waitStart.current = performance.now();
+    waiting.current.push(index);
+    flush();
   };
+
+  /** Commit the first waiting press once its step is answered: by the model, or by similarity if the model isn't
+   *  loaded or hasn't answered within WORD_WAIT_MS. */
+  const flush = () => {
+    if (!waiting.current.length || decidedFor.current !== seq.current) return;
+    const waited = performance.now() - waitStart.current;
+    if (decidedBy.current === "fallback" && modelReady.current && waited < WORD_WAIT_MS) {
+      setTimeout(() => flushRef.current(), WORD_WAIT_MS - waited + 1);
+      return;
+    }
+    commit(waiting.current.shift()!);
+  };
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
 
   /** Give a pressed key its word, from the decisions for the current step. */
   const commit = (index: number) => {
@@ -176,9 +199,8 @@ export default function App() {
                         ...(e ? { echoOf: e.at + offset } : {}) }];
     });
     think();
+    waitStart.current = performance.now();   // the next waiting press, if any, starts its wait now
   };
-  const commitRef = useRef(commit);
-  commitRef.current = commit;
 
   const onSliderChange = (s: Sliders) => {
     setSliders(s);

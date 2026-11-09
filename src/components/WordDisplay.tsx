@@ -33,7 +33,7 @@ export default function WordDisplay({ current, compact = false, modeName, modeTe
       </div>
     );
 
-  const facts = [current.tag, current.bySimilarity && "picked by similarity while the model was still thinking"].filter(Boolean);
+  const facts = [current.tag, current.bySimilarity && "picked by closeness of meaning alone: you played before the model finished"].filter(Boolean);
   return (
     <div className="flex flex-col items-center gap-1 text-center min-w-0">
       <p className="flex min-h-5 max-w-[60ch] flex-wrap items-baseline justify-center gap-x-2 text-sm text-muted-foreground text-balance">

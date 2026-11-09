@@ -19,7 +19,7 @@ export default function PlayHistory({ history }: { history: PlayedNote[] }) {
             {item.tag && (
               <span className="text-muted-foreground text-xs whitespace-nowrap" data-testid="step-tag">{item.tag}</span>
             )}
-            {item.bySimilarity && <span className="text-muted-foreground text-xs whitespace-nowrap">by similarity</span>}
+            {item.bySimilarity && <span className="text-muted-foreground text-xs whitespace-nowrap">meaning only</span>}
           </span>
         </li>
       ))}

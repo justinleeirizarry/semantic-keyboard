@@ -141,9 +141,15 @@ the "proposed next" lists in `pt1-system-one/HANDOFF.md` are history, not a to-d
    to the evals if chosen), **Saussure** ("in language there are only differences"), **Firth** ("you shall know a
    word by the company it keeps"), Köhler / Maluma (bouba-kiki), Semitone. Check HF and GitHub for clashes.
 4. **Phone check**: layout and think-ahead speed on a phone.
-5. **Performance quick wins** (if the phone check calls for it): ONNX Runtime transformer graph fusion; multi-threaded
-   WebAssembly (needs COOP/COEP headers -- fine on the app's own Cloudflare site, a `_headers` file); trimming the
-   word-piece table to the pieces the app uses (model ~23 -> ~12-14 MB, estimate). Measure each with Playwright.
+5. **Performance** (branch `model-first`, done): the worker answers only the newest step, scores in chunks of 12 and
+   yields between them (a model run never lets messages in otherwise, so presses queued behind stale work), thinks
+   ahead while idle (scores what would follow the 6 nearest keys' words), runs on up to 4 threads when the page is
+   cross-origin isolated (`vite.config.ts` headers; `public/_headers` for Cloudflare; COEP `credentialless` so the
+   Google font still loads), and a pressed key waits up to 250 ms for the model's word (the note sounds at once).
+   Notes picked without the model, playing every 0.25 / 0.4 / 0.6 / 0.8 s in desktop Chrome: before 100 / 93 / 60 /
+   13%; now 0 / 0 / 0 / 0% (one thread: 90 / 83 / 57 / 7%, so without isolation, e.g. Safari, little changed).
+   Still open: graph fusion, trimming the word-piece table (model ~23 -> ~12-14 MB, estimate), and for one thread,
+   fewer words per step. Measure each with Playwright.
 6. **Coherence** (optional): v5 traded chain coherence (89% -> 82%) for better next-word picks. If drifting chains
    bother the user, add near-miss coherence questions in `pt1-system-one/make_questions.py` and retrain (~2 h local).
 7. **Show the work**: before making the repos public, check the Satoshi font licence (the font file is in this repo)

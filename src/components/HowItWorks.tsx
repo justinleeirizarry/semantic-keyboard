@@ -110,7 +110,7 @@ function Picks({ x, best }: { x: Explanation; best: Row[] }) {
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className={HEADING}>{byModel ? "Top picks" : "Top picks by similarity (the model was still thinking)"}</h3>
+        <h3 className={HEADING}>{byModel ? "Top picks" : "Top picks by closeness of meaning (you played before the model finished)"}</h3>
         {byModel && <span className="shrink-0 text-[11px] text-muted-foreground">model liked it</span>}
       </div>
       <ol className="flex flex-col">
@@ -231,7 +231,7 @@ function Numbers({ x, rows }: { x: Explanation; rows: Row[] }) {
         <p className="leading-relaxed text-muted-foreground">
           {step ? `${Math.abs(step.semitones) === 0 ? "Same key" : `${Math.abs(step.semitones)} key${Math.abs(step.semitones) > 1 ? "s" : ""} ${step.semitones > 0 ? "right" : "left"}`}, so it looked among "${RING[step.band]}" words: ${BANDS[step.band][0]}–${BANDS[step.band][1]} alike, where 1 is the same word. `
                 : `This key wants a tone of ${x.decision.targetPitch.toFixed(1)} out of 9 (1 darkest, 9 brightest). `}
-          {x.decision.source === "model" ? `The model took ${Math.round(x.thinkMs)} ms.` : "The model hadn't finished, so these are similarity scores."}
+          {x.decision.source === "model" ? `The model took ${Math.round(x.thinkMs)} ms.` : "You played before the model had finished, so this word was picked by closeness of meaning alone."}
         </p>
         <table className="w-full text-left tabular-nums">
           <thead className="text-muted-foreground">
