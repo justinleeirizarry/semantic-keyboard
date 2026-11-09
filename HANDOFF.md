@@ -150,6 +150,11 @@ the "proposed next" lists in `pt1-system-one/HANDOFF.md` are history, not a to-d
    13%; now 0 / 0 / 0 / 0% (one thread: 90 / 83 / 57 / 7%, so a page without isolation gains little).
    Still open: graph fusion, trimming the word-piece table (model ~23 -> ~12-14 MB, estimate), and for one thread,
    fewer words per step. Measure each with Playwright.
+5b. **Unused buttons**: plan in `BUTTONS_PLAN.md` (Memory + One Key replay a recorded tune with new words; Select
+   tries the model's next pick; Down / Up are tempo; Reset also clears the tune). Not started.
+5c. **"Same shape, new words" card + tidier word map**: mock-up approved in principle (bars of the 5 qualities per
+   repeated move, three small drawings, colour = which time you played the pattern). **Colours undecided**: the user
+   rejected grey/blue/orange, keyboard-button hues, primaries and muted sets, so ask before choosing.
 6. **Coherence** (optional): v5 traded chain coherence (89% -> 82%) for better next-word picks. If drifting chains
    bother the user, add near-miss coherence questions in `pt1-system-one/make_questions.py` and retrain (~2 h local).
 7. **Show the work**: before making the repos public, check the Satoshi font licence (the font file is in this repo)
