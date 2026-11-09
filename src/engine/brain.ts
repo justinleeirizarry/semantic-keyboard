@@ -16,6 +16,7 @@ export interface Settings { tone: number; mode: number; mapping: Mapping } // sl
 export interface Candidate {
   word: string; sim: number; p: number | null; pitch: number; brightness: number; band?: Band;
   group?: number; match?: number;   // echo candidates: which remembered move they replay, and how well (cosine)
+  dir?: number[];                   // position along the named directions (for the word map)
 }
 export interface StepShape { semitones: number; band: Band }
 /** A key that continues a repeated motif replays the move from word `from[0]` to `from[1]` (chain step `at`). */

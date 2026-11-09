@@ -41,6 +41,14 @@ export class Lexicon {
       ? { dims: directions.meta.dims, labels: directions.meta.labels, pos } : null;
   }
 
+  /** A word's position along the named directions (empty when there are none). */
+  position(word: string | number): number[] {
+    const d = this.directions, i = typeof word === "number" ? word : this.index.get(word);
+    if (!d || i === undefined) return [];
+    const n = d.dims.length;
+    return Array.from(d.pos.subarray(i * n, i * n + n));
+  }
+
   /** The move from word a to word b along the named directions (empty when there are none). */
   move(a: number, b: number): number[] {
     const d = this.directions;

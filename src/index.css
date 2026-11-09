@@ -21,6 +21,11 @@
   --accent: #4a68c0;            /* the "clear" button blue, deepened to hold a 2px line */
   --ready: #5fbfa6;             /* "demo" mint */
   --loading: #e3a04a;           /* "reset" orange */
+  /* repeated motifs on the word map: the PT-1's button colours, deepened to hold a 2px line on the cream (>= 3:1) */
+  --motif-1: #4a68c0;           /* blue */
+  --motif-2: #b9651f;           /* orange */
+  --motif-3: #2b826b;           /* mint */
+  --motif-4: #b4473b;           /* red */
 }
 
 @theme inline {

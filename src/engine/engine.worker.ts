@@ -15,7 +15,7 @@ export type ToWorker =
   | { type: "step"; seq: number; chain: string[]; settings: Settings; notes: Record<number, string>; prevNote: string | null;
       played: string[] };   // the note each chain word was played on (for echoes)
 export type FromWorker =
-  | { type: "ready"; part: "lexicon" | "model"; ms: number }
+  | { type: "ready"; part: "lexicon" | "model"; ms: number; dims?: string[] }   // dims: the named directions, if any
   | { type: "error"; message: string }
   | { type: "step"; seq: number; chain: string[]; source: "start" | "fallback" | "model";
       decisions: ReturnType<typeof decide>; candidates: Candidate[]; ms: number;
@@ -39,7 +39,7 @@ async function init(base: string) {
     optional(get("word_directions.bin").then((r) => (r.ok ? r.arrayBuffer() : null))),
   ]);
   lex = new Lexicon(ratings, vectors, vecData, dirMeta && dirData ? { meta: dirMeta, data: dirData } : null);
-  post({ type: "ready", part: "lexicon", ms: performance.now() - t0 });
+  post({ type: "ready", part: "lexicon", ms: performance.now() - t0, dims: lex.directions?.dims });
 
   ort.env.wasm.numThreads = 1;   // no cross-origin isolation needed; thinking ahead hides the latency
   const [tok, temps, modelBytes] = await Promise.all([
@@ -59,6 +59,7 @@ async function step(seq: number, chain: string[], settings: Settings, notes: Rec
   const t0 = performance.now();
   if (chain.length === 0) {
     const cands = startCandidates(lex);
+    for (const c of cands) c.dir = lex.position(c.word);
     post({ type: "step", seq, chain, source: "start", decisions: decide(cands, notes, settings, "start"),
            candidates: cands, ms: performance.now() - t0 });
     return;
@@ -73,6 +74,7 @@ async function step(seq: number, chain: string[], settings: Settings, notes: Rec
   const choose = (source: Decision["source"]) => relational
     ? decideRelational(cands, notes, prevNote!, last, settings, source, Math.random, echo.plans)
     : decide(cands, notes, settings, source);
+  for (const c of cands) c.dir = l.position(c.word);
   post({ type: "step", seq, chain, source: "fallback", decisions: choose("fallback"), candidates: cands,
          ms: performance.now() - t0, last });
   if (!scorer || cands.length === 0) return;

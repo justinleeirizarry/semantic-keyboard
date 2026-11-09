@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Keyboard, { type Sliders } from "./components/Keyboard";
 import PlayHistory from "./components/PlayHistory";
 import WordDisplay from "./components/WordDisplay";
-import ContourChart, { type ContourPoint } from "./components/ContourChart";
+import ContourChart from "./components/ContourChart";
+import WordMap, { type MapPoint } from "./components/WordMap";
 import HowItWorks, { type Explanation } from "./components/HowItWorks";
 import { NOTE_MAPPING } from "./lib/notes";
 import { playNote } from "./engine/audio";
@@ -46,7 +47,9 @@ export default function App() {
   const slidersRef = useRef(sliders);
   const [status, setStatus] = useState({ lexicon: false, model: false, error: "" });
   const [history, setHistory] = useState<PlayedNote[]>([]);
-  const [contour, setContour] = useState<ContourPoint[]>([]);
+  const [contour, setContour] = useState<MapPoint[]>([]);
+  const [dims, setDims] = useState<string[] | null>(null);   // the named directions, when the bundle has them
+  const [view, setView] = useState<"line" | "map">("line");   // which chart shows: notes and words, or the word map
   const [isScrolled, setIsScrolled] = useState(false);
   const [showHow, setShowHow] = useState(false);
   const keyboardBox = useRef<HTMLDivElement>(null);
@@ -107,6 +110,7 @@ export default function App() {
       const m = e.data;
       if (m.type === "ready") {
         setStatus((s) => ({ ...s, [m.part]: true }));
+        if (m.dims) setDims(m.dims);
         debug().status[m.part] = true;
         think();
       } else if (m.type === "error") {
@@ -154,6 +158,7 @@ export default function App() {
                     settings: r.settings, thinkMs: r.ms, last: r.last } : null;
     explained.current.push(x);
     setExplain(x);
+    const chainLen = chain.current.length;   // the chart counts every note; the chain may have been restarted
     chain.current = [...chain.current, d.word];
     played.current = [...played.current, note];
     prevNote.current = note;
@@ -162,9 +167,14 @@ export default function App() {
     const s = d.step, n = s ? Math.abs(s.semitones) : 0;
     const tag = s ? (n === 0 ? "same key" : `${n} key${n > 1 ? "s" : ""} ${s.semitones > 0 ? "right" : "left"} · ${BAND_LABEL[s.band]}`)
       : d.source === "start" ? "first note" : KEY_PLACE(d.targetPitch);
-    setHistory((h) => [...h, { key: index, note, word: d.word, timestamp: Date.now(), tag, bySimilarity: d.source === "fallback" }]);
+    const echoTag = d.echo ? ` · repeats ${d.echo.from[0]} → ${d.echo.from[1]}` : "";
+    setHistory((h) => [...h, { key: index, note, word: d.word, timestamp: Date.now(), tag: tag + echoTag, bySimilarity: d.source === "fallback" }]);
     const c = r?.candidates.find((x) => x.word === d.word);
-    setContour((pts) => [...pts, { note, midi: midi(note), word: d.word, tone: c ? (c.pitch + c.brightness) / 2 : 5 }]);
+    setContour((pts) => {
+      const offset = pts.length - chainLen, e = d.echo;
+      return [...pts, { note, midi: midi(note), word: d.word, tone: c ? (c.pitch + c.brightness) / 2 : 5, dir: c?.dir,
+                        ...(e ? { echoOf: e.at + offset } : {}) }];
+    });
     think();
   };
   const commitRef = useRef(commit);
@@ -250,7 +260,7 @@ export default function App() {
     if (keyboardBox.current) ro.observe(keyboardBox.current);
     window.addEventListener("resize", fit);
     return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
-  }, [showChart, showHow]);
+  }, [showChart, showHow, view]);
 
   const current = history.at(-1) ?? null;
   const statusText = status.error ? "The model couldn't load."
@@ -293,10 +303,25 @@ export default function App() {
         <WordDisplay current={current} compact={isScrolled} modeName={mapping === "relational" ? "Melody" : "Pitch"}
                      modeText={MODE_TEXT[mapping]} showMode={modeJustChanged} />
       </div>
+      {showChart && dims && (
+        // two views of the same notes: the melody beside the words' tone, or the words on the map of directions
+        <div className="w-full flex justify-center px-4">
+          <div className="w-full max-w-[820px] flex justify-end">
+            <div className="inline-flex rounded-full border border-rule bg-background p-0.5 text-xs" role="group" aria-label="Chart">
+              {([["line", "Notes and words"], ["map", "Word map"]] as const).map(([v, label]) => (
+                <button key={v} type="button" aria-pressed={view === v}
+                  className={`rounded-full px-3 py-0.5 ${press} ${view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                  onClick={() => setView(v)}>{label}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {showChart && (
         <div ref={chartBox} className="w-full flex justify-center px-4">
           <div className="w-full max-w-[820px]">
-            <ContourChart points={contour} height={chartH} />
+            {view === "map" && dims ? <WordMap points={contour} dims={dims} height={chartH} />
+              : <ContourChart points={contour} height={chartH} />}
           </div>
         </div>
       )}
