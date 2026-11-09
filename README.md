@@ -1,6 +1,6 @@
-# PT-1 Semantic Keyboard
+# Semantic Keyboard
 
-A browser instrument modelled on the Casio PT-1 whose keys play **words instead of notes**. Each key press picks a
+A browser instrument inspired by the Casio PT-1 whose keys play **words instead of notes**. Each key press picks a
 word that continues the chain played so far, and low keys say deeper, darker words than high keys. Everything runs
 in the player's browser: no server, no API calls.
 
