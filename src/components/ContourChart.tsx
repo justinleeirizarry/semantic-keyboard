@@ -8,7 +8,8 @@ export interface ContourPoint { note: string; midi: number; word: string; tone: 
 
 // Wide screens show the last 10 notes; phones the last 6, drawn smaller so the text stays readable.
 const WIDE = { W: 820, PAD_R: 110, SHOWN: 10 }, NARROW = { W: 420, PAD_R: 64, SHOWN: 6 };
-const H = 170, PAD_L = 40, PAD_TOP = 24, PAD_BOTTOM = 30;
+const H_DEFAULT = 170, PAD_L = 40, PAD_TOP = 24;
+const PAD_BOTTOM = 46;   // room under the lowest word for its label, clear of the note names along the bottom
 function useNarrow() {
   const q = "(max-width: 640px)";
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(q).matches);
@@ -22,9 +23,20 @@ function useNarrow() {
 const LOW_NOTE = 60, HIGH_NOTE = 90;   // C4 .. F#6, the keyboard's range
 const toneWord = (t: number) => (t < 3.5 ? "dark" : t < 6.5 ? "middle" : "bright");
 
-export default function ContourChart({ points }: { points: ContourPoint[] }) {
+/** `height` (px, legend included) fits the chart to the space it is given; the drawing keeps its text size and
+ *  stretches vertically to fill it. Without it the chart keeps its default shape. */
+export default function ContourChart({ points, height }: { points: ContourPoint[]; height?: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const { W, PAD_R, SHOWN } = useNarrow() ? NARROW : WIDE;
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    if (!box) return;
+    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [box]);
+  const H = height && size.w && size.h ? Math.max(130, Math.min(420, (W * size.h) / size.w)) : H_DEFAULT;
   const pts = points.slice(-SHOWN);
   if (pts.length === 0) return null;
   const step = (W - PAD_L - PAD_R) / Math.max(1, SHOWN - 1);
@@ -41,46 +53,8 @@ export default function ContourChart({ points }: { points: ContourPoint[] }) {
   const h = hover !== null && hover < pts.length ? hover : null;
 
   return (
-    <figure className="w-full" data-testid="contour">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto overflow-visible" role="img" onMouseLeave={() => setHover(null)}
-           aria-label={`Your notes and your words: ${pts.map((p) => `${p.note} ${p.word}`).join(", ")}`}>
-        {/* axis: what up and down mean, and the notes along the bottom */}
-        <text x={W - 4} y={PAD_TOP + 4} textAnchor="end" fontSize="11" fill="var(--muted-foreground)">{W < 600 ? "bright" : "high · bright"}</text>
-        <text x={W - 4} y={H - PAD_BOTTOM} textAnchor="end" fontSize="11" fill="var(--muted-foreground)">{W < 600 ? "dark" : "low · dark"}</text>
-        <line x1={PAD_L - 20} x2={W - PAD_R + 20} y1={y(0.5)} y2={y(0.5)} stroke="var(--rule)" strokeWidth={1} />
-        {pts.map((p, i) => (
-          <text key={`a${i}`} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11"
-                fill={h === i ? "var(--foreground)" : "var(--muted-foreground)"} fontWeight={h === i ? 600 : 400}>{p.note}</text>
-        ))}
-        {h !== null && <line x1={x(h)} x2={x(h)} y1={PAD_TOP - 8} y2={H - PAD_BOTTOM + 6} stroke="var(--rule)" strokeWidth={1} />}
-
-        {/* your notes: context */}
-        <polyline points={line((p) => noteY(p.midi))} fill="none" stroke="var(--faint)" strokeWidth={1.5}
-                  strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />
-        {pts.map((p, i) => (
-          <circle key={`n${i}`} cx={x(i)} cy={noteY(p.midi)} r={3} fill="var(--faint)" stroke="var(--background)" strokeWidth={2} />
-        ))}
-
-        {/* your words: the story */}
-        <polyline points={line((p) => wordY(p.tone))} fill="none" stroke="var(--accent)" strokeWidth={2}
-                  strokeLinejoin="round" strokeLinecap="round" />
-        {pts.map((p, i) => (
-          <g key={`w${i}`}>
-            <circle cx={x(i)} cy={wordY(p.tone)} r={i === last || h === i ? 5.5 : 4} fill="var(--accent)"
-                    stroke="var(--background)" strokeWidth={2} />
-            <text x={x(i)} y={wordY(p.tone) + (labelAbove(i) ? -11 : 19)} textAnchor="middle"
-                  fontSize={i === last ? 14 : 12} fontWeight={i === last || h === i ? 700 : 500}
-                  fill={h === null || h === i ? "var(--foreground)" : "var(--muted-foreground)"}>{p.word}</text>
-          </g>
-        ))}
-
-        {/* hit targets: the whole column, wider than any mark */}
-        {pts.map((_, i) => (
-          <rect key={`hit${i}`} x={x(i) - step / 2} y={0} width={step} height={H} fill="transparent"
-                onMouseEnter={() => setHover(i)} />
-        ))}
-      </svg>
-      <figcaption className="flex min-h-5 flex-wrap justify-center gap-x-5 text-xs text-muted-foreground" aria-live="polite">
+    <figure className="flex w-full flex-col gap-1" style={height ? { height } : undefined} data-testid="contour">
+      <figcaption className="flex min-h-5 shrink-0 flex-wrap justify-center gap-x-5 text-xs text-muted-foreground" aria-live="polite">
         {h !== null ? (
           <span><b className="font-semibold text-foreground">{pts[h].note} → {pts[h].word}</b> · {toneWord(pts[h].tone)} tone</span>
         ) : (<>
@@ -94,6 +68,46 @@ export default function ContourChart({ points }: { points: ContourPoint[] }) {
         </span>
         </>)}
       </figcaption>
+      <div ref={setBox} className={height ? "min-h-0 flex-1" : undefined}>
+        <svg viewBox={`0 0 ${W} ${H}`} className={height ? "block size-full overflow-visible" : "block w-full h-auto overflow-visible"} role="img" onMouseLeave={() => setHover(null)}
+             aria-label={`Your notes and your words: ${pts.map((p) => `${p.note} ${p.word}`).join(", ")}`}>
+          {/* axis: what up and down mean, and the notes along the bottom */}
+          <text x={W - 4} y={PAD_TOP + 4} textAnchor="end" fontSize="11" fill="var(--muted-foreground)">{W < 600 ? "bright" : "high · bright"}</text>
+          <text x={W - 4} y={H - PAD_BOTTOM} textAnchor="end" fontSize="11" fill="var(--muted-foreground)">{W < 600 ? "dark" : "low · dark"}</text>
+          <line x1={PAD_L - 20} x2={W - PAD_R + 20} y1={y(0.5)} y2={y(0.5)} stroke="var(--rule)" strokeWidth={1} />
+          {pts.map((p, i) => (
+            <text key={`a${i}`} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11"
+                  fill={h === i ? "var(--foreground)" : "var(--muted-foreground)"} fontWeight={h === i ? 600 : 400}>{p.note}</text>
+          ))}
+          {h !== null && <line x1={x(h)} x2={x(h)} y1={PAD_TOP - 8} y2={H - PAD_BOTTOM + 6} stroke="var(--rule)" strokeWidth={1} />}
+
+          {/* your notes: context */}
+          <polyline points={line((p) => noteY(p.midi))} fill="none" stroke="var(--faint)" strokeWidth={1.5}
+                    strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />
+          {pts.map((p, i) => (
+            <circle key={`n${i}`} cx={x(i)} cy={noteY(p.midi)} r={3} fill="var(--faint)" stroke="var(--background)" strokeWidth={2} />
+          ))}
+
+          {/* your words: the story */}
+          <polyline points={line((p) => wordY(p.tone))} fill="none" stroke="var(--accent)" strokeWidth={2}
+                    strokeLinejoin="round" strokeLinecap="round" />
+          {pts.map((p, i) => (
+            <g key={`w${i}`}>
+              <circle cx={x(i)} cy={wordY(p.tone)} r={i === last || h === i ? 5.5 : 4} fill="var(--accent)"
+                      stroke="var(--background)" strokeWidth={2} />
+              <text x={x(i)} y={wordY(p.tone) + (labelAbove(i) ? -11 : 19)} textAnchor="middle"
+                    fontSize={i === last ? 14 : 12} fontWeight={i === last || h === i ? 700 : 500}
+                    fill={h === null || h === i ? "var(--foreground)" : "var(--muted-foreground)"}>{p.word}</text>
+            </g>
+          ))}
+
+          {/* hit targets: the whole column, wider than any mark */}
+          {pts.map((_, i) => (
+            <rect key={`hit${i}`} x={x(i) - step / 2} y={0} width={step} height={H} fill="transparent"
+                  onMouseEnter={() => setHover(i)} />
+          ))}
+        </svg>
+      </div>
     </figure>
   );
 }
