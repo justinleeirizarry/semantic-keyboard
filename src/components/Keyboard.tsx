@@ -8,7 +8,23 @@ interface KeyboardProps {
   onButton?: (id: string) => void;
   sliders: Sliders;
   onSliderChange: (sliders: Sliders) => void;
+  lastKey?: number | null;   // the key the next step is measured from; gets a small marker
 }
+
+// Play from the computer keyboard: the home row is the white keys from C4, the row above the black keys.
+const COMPUTER_KEYS: Record<string, number> = {
+  a: 0, s: 1, d: 2, f: 3, g: 4, h: 5, j: 6, k: 7, l: 8, ";": 9, "'": 10,
+  w: 100, e: 101, t: 103, y: 104, u: 105, o: 106, p: 107,
+};
+// What each working control does, in plain words (the rest of the PT-1's buttons are decoration here)
+const BUTTON_HINT: Record<string, string> = {
+  clear: "Clear: start over", reset: "Reset: start over", del: "Delete: undo the last word", demo: "Demo: play a short phrase",
+};
+const SLIDER_HINT: Record<keyof Sliders, string> = {
+  mode: "Mode: how adventurous the words are (left safe, right surprising)",
+  volume: "Volume",
+  tone: "Tone: tilt the words darker (left) or brighter (right)",
+};
 
 const BUTTONS: [string, string, string][] = [
   ["clear", "clear btn", "Clear"], ["del", "del btn", "Delete"], ["down", "down btn", "Down"], ["up", "up btn", "Up"],
@@ -16,7 +32,7 @@ const BUTTONS: [string, string, string][] = [
   ["memory", "memory btn", "Memory"], ["onekey1", "onekey-1 bigbtn", "One Key 1"], ["onekey2", "onekey-2 bigbtn", "One Key 2"],
 ];
 
-export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange }: KeyboardProps) {
+export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange, lastKey }: KeyboardProps) {
   const [pressedKeys, setPressedKeys] = React.useState<Record<number, boolean>>({});
   const [pressedButtons, setPressedButtons] = React.useState<Record<string, boolean>>({});
 
@@ -34,6 +50,30 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
     onKeyPress(index);
     setTimeout(() => setPressedKeys((prev) => ({ ...prev, [index]: false })), 150);
   };
+
+  // An instrument sounds on press, not on release: play on pointerdown, and let the click that follows
+  // (or a keyboard Enter/Space click, which has no pointerdown) through only when pointerdown didn't fire.
+  const pointerFired = React.useRef(false);
+  const keyHandlers = (index: number) => ({
+    onPointerDown: (e: React.PointerEvent) => { if (e.button !== 0) return; pointerFired.current = true; handleKeyPress(index); },
+    onClick: () => { if (pointerFired.current) { pointerFired.current = false; return; } handleKeyPress(index); },
+  });
+
+  const pressRef = React.useRef(handleKeyPress);
+  pressRef.current = handleKeyPress;
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || (t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range") || t.tagName === "TEXTAREA")) return;
+      const index = COMPUTER_KEYS[e.key.toLowerCase()];
+      if (index === undefined) return;
+      e.preventDefault();
+      pressRef.current(index);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <div className="h-[104px] sm:h-[120px] md:h-[182px] lg:h-[234px] xl:h-[260px] flex items-end justify-center">
@@ -59,21 +99,22 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
                   <div className={`${s}-container`} key={s}>
                     <div className={`${s}-bar`}>
                       <input type="range" min="0" max="100" value={sliders[s]} onChange={handleSliderChange(s)}
-                        className={`slider ${s}-slider`} aria-label={`${s[0].toUpperCase()}${s.slice(1)} control`} />
+                        className={`slider ${s}-slider`} aria-label={SLIDER_HINT[s]} title={SLIDER_HINT[s]} />
                     </div>
                   </div>
                 ))}
                 {BUTTONS.map(([id, cls, label]) => (
                   <button type="button" key={id} className={`${cls} ${pressedButtons[id] ? "pressed" : ""}`}
-                    onClick={() => handleButtonPress(id)} aria-label={label} />
+                    onClick={() => handleButtonPress(id)} aria-label={BUTTON_HINT[id] ? label : `${label} (not used)`}
+                    title={BUTTON_HINT[id]} aria-disabled={BUTTON_HINT[id] ? undefined : true} />
                 ))}
               </div>
             </div>
             <div className="keys-container">
               <div className="white">
                 {Array.from({ length: 17 }, (_, index) => (
-                  <button type="button" key={`white-${index}`} className={`key ${pressedKeys[index] ? "pressed" : ""}`}
-                    onClick={() => handleKeyPress(index)} aria-label={`White key ${index + 1}`} />
+                  <button type="button" key={`white-${index}`} className={`key ${pressedKeys[index] ? "pressed" : ""} ${lastKey === index ? "last-key" : ""}`}
+                    {...keyHandlers(index)} aria-label={`White key ${index + 1}`} />
                 ))}
               </div>
               <div className="black">
@@ -84,8 +125,8 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
                   for (let i = 0; i < index; i++) if (i !== 2 && i !== 5 && i !== 9 && i !== 12) currentBlackKey++;
                   const noteIndex = blackKeyIndices[currentBlackKey];
                   return (
-                    <button type="button" key={`black-${index}`} className={`key ${pressedKeys[noteIndex] ? "pressed" : ""}`}
-                      onClick={() => handleKeyPress(noteIndex)} aria-label={`Black key ${currentBlackKey + 1}`} />
+                    <button type="button" key={`black-${index}`} className={`key ${pressedKeys[noteIndex] ? "pressed" : ""} ${lastKey === noteIndex ? "last-key" : ""}`}
+                      {...keyHandlers(noteIndex)} aria-label={`Black key ${currentBlackKey + 1}`} />
                   );
                 })}
               </div>

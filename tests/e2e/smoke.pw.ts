@@ -47,9 +47,9 @@ test("plays words with the model, low keys lower than high keys", async ({ page 
   // the explainer shows the last press: its chain, the chosen word marked, and the model's view of each candidate
   await page.getByRole("button", { name: "how it works" }).click();
   const panel = page.getByTestId("how-it-works");
-  await expect(panel).toContainText(`▶ ${chain.at(-1)}`);
+  await expect(page.getByTestId("played-pick")).toHaveText(chain.at(-1)!);        // the played word is marked in the picks
   await expect(page.getByTestId("story")).toContainText(`"${chain.at(-2)}"`);     // looked for words near the previous word
-  await expect(page.getByTestId("story")).toContainText("The model liked these best");
+  await expect(panel).toContainText("Top picks");
   await expect(page.getByTestId("rings")).toBeVisible();
   await expect(page.getByTestId("contour")).toContainText(chain.at(-1)!);
   await page.screenshot({ path: "tests/e2e/how-it-works.png", fullPage: false });

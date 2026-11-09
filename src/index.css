@@ -8,24 +8,30 @@
   font-display: swap;
 }
 
+/* Light only, whatever the system setting. Every colour is taken from the PT-1 itself:
+   ink = its black keys, warm greys = its printed labels, accent = its blue "clear" button,
+   ready/loading = its mint "demo" and orange "reset" buttons. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-  }
+  color-scheme: light;
+  --background: #fafaf6;        /* a step off the PT-1's cream body, so the keyboard still reads as an object */
+  --foreground: #1f1e24;        /* key charcoal */
+  --muted-foreground: #6b655f;  /* label ink, lifted */
+  --faint: #958d84;             /* de-emphasised marks only (3.1:1, never small text) */
+  --rule: #e4e0d7;              /* hairlines, borders */
+  --accent: #4a68c0;            /* the "clear" button blue, deepened to hold a 2px line */
+  --ready: #5fbfa6;             /* "demo" mint */
+  --loading: #e3a04a;           /* "reset" orange */
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --color-ready: var(--ready);
+  --color-loading: var(--loading);
   --font-satoshi: "Satoshi", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -35,3 +41,43 @@ body {
   color: var(--foreground);
   font-family: var(--font-satoshi);
 }
+
+/* Section labels in the style of the PT-1's printed control labels ("mode", "volume", "tone"):
+   small lowercase words in a thin outlined box. */
+.pt-label {
+  display: inline-block;
+  border: 1px solid var(--muted-foreground);
+  border-radius: 2px;
+  padding: 0 0.5em;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  color: var(--muted-foreground);
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* The key the next step is measured from (Melody mode counts the distance from it): a small blue dot near the
+   front of the key, laid over the PT-1 drawing without changing it. */
+.casio .key.last-key { position: relative; }
+.casio .key.last-key::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7);
+  pointer-events: none;
+}
+.casio .black .key.last-key::after { bottom: 8px; }
+
+::selection { background: color-mix(in oklab, var(--accent) 22%, transparent); color: var(--foreground); }

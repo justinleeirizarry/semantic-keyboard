@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Keyboard, { type Sliders } from "./components/Keyboard";
-import NoteDisplay from "./components/NoteDisplay";
 import PlayHistory from "./components/PlayHistory";
 import WordDisplay from "./components/WordDisplay";
 import ContourChart, { type ContourPoint } from "./components/ContourChart";
@@ -12,7 +11,12 @@ import type { FromWorker, ToWorker } from "./engine/engine.worker";
 
 const MODEL_BASE = import.meta.env.VITE_MODEL_BASE ?? "/model/";
 
-interface PlayedNote { note: string; word: string; timestamp: number; tag?: string }
+export interface PlayedNote { key: number; note: string; word: string; timestamp: number; tag?: string;
+                             bySimilarity?: boolean }   // true when the model hadn't finished thinking
+
+// The demo phrase: the idea in nine notes. Small steps stay close, a leap jumps away, a falling run darkens,
+// a leap down lands somewhere new. White-key indices.
+const DEMO = [4, 4, 5, 4, 12, 11, 10, 9, 1];
 
 const BAND_LABEL: Record<Band, string> = { close: "small move", medium: "medium move", far: "big jump" };
 const KEY_PLACE = (register: number) =>
@@ -40,16 +44,47 @@ export default function App() {
   const [sliders, setSliders] = useState<Sliders>({ mode: 30, volume: 50, tone: 50 });
   const slidersRef = useRef(sliders);
   const [status, setStatus] = useState({ lexicon: false, model: false, error: "" });
-  const [currentNote, setCurrentNote] = useState<string | null>(null);
-  const [currentWord, setCurrentWord] = useState<string | null>(null);
   const [history, setHistory] = useState<PlayedNote[]>([]);
   const [contour, setContour] = useState<ContourPoint[]>([]);
   const [isScrolled, setIsScrolled] = useState(false);
   const [showHow, setShowHow] = useState(false);
+  const keyboardBox = useRef<HTMLDivElement>(null);
+  const chartBox = useRef<HTMLDivElement>(null);
+  const mainBox = useRef<HTMLElement>(null);
+  const [chartH, setChartH] = useState<number | undefined>(undefined);
+  // With the panel open the keyboard moves left beside it; if it no longer fits there, shrink it a little.
+  const [kbScale, setKbScale] = useState(1);
+  useEffect(() => {
+    const fit = () => {
+      const w = window.innerWidth;
+      if (!showHow || w < 1024) return setKbScale(1);
+      const drawn = w >= 1280 ? 960 : 864;   // the PT-1's width at its own xl / lg scale
+      setKbScale(Math.min(1, (w - 448 - 24) / drawn));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [showHow]);
+  useEffect(() => {   // publish the fixed keyboard's height as --kb-h so the page can leave room for it
+    const el = keyboardBox.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty("--kb-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [mapping, setMapping] = useState<Mapping>("relational");
+  const [modeJustChanged, setModeJustChanged] = useState(false);   // show the new mode's rule until the next note
   const mappingRef = useRef<Mapping>("relational");
   const prevNote = useRef<string | null>(null);   // the step to the next key is measured from here
+  const [lastKey, setLastKey] = useState<number | null>(null);
+  const demoRun = useRef(0);   // bumping this cancels a playing demo
+  // The worker answers each step (what every key would play next) a moment after the press before it. A press that
+  // arrives before that answer must not reuse the old one (it would repeat the last word and measure the step from
+  // the wrong key), so it sounds at once and its word waits here until the answer comes.
+  const decidedFor = useRef(-1);          // the step the current decisions answer
+  const waiting = useRef<number[]>([]);   // keys pressed before their step was answered
   const [explain, setExplain] = useState<Explanation | null>(null);
+  const explained = useRef<(Explanation | null)[]>([]);   // one per history entry, so undo restores the panel
   const settingsAt = useRef<Record<number, Settings>>({});   // slider settings each step was computed with
   const ready = useRef<{ candidates: Candidate[]; ms: number; settings: Settings;
                           last?: { pitch: number; brightness: number } } | null>(null);
@@ -77,6 +112,7 @@ export default function App() {
         setStatus((s) => ({ ...s, error: m.message }));
       } else if (m.type === "step" && m.seq === seq.current) {
         decisions.current = m.decisions;
+        decidedFor.current = m.seq;
         ready.current = { candidates: m.candidates, ms: m.ms, settings: settingsAt.current[m.seq], last: m.last };
         Object.assign(debug(), { decisions: m.decisions,
           step: { seq: m.seq, source: m.source, candidates: m.candidates, ms: m.ms } });
@@ -86,36 +122,50 @@ export default function App() {
           chain.current = chain.current.slice(-1);
           debug().chain = chain.current;
           think();
+        } else if (waiting.current.length) {
+          commitRef.current(waiting.current.shift()!);   // play the next waiting press's word
         }
       }
     };
     w.postMessage({ type: "init", base: MODEL_BASE } satisfies ToWorker);
-    const onScroll = () => setIsScrolled(window.scrollY > 50);
+    // shrinking the stage changes the page height, so use two thresholds to avoid flickering at the edge
+    const onScroll = () => setIsScrolled((was) => (was ? window.scrollY > 8 : window.scrollY > 80));
     window.addEventListener("scroll", onScroll);
     return () => { w.terminate(); window.removeEventListener("scroll", onScroll); };
   }, [think]);
 
-  const onKeyPress = (index: number) => {
+  const onKeyPress = (index: number, fromDemo = false) => {
+    if (!fromDemo) demoRun.current++;
+    playNote(NOTE_MAPPING[index], slidersRef.current.volume);
+    if (decidedFor.current !== seq.current || waiting.current.length) waiting.current.push(index);
+    else commit(index);
+  };
+
+  /** Give a pressed key its word, from the decisions for the current step. */
+  const commit = (index: number) => {
     const d = decisions.current[index];
     const note = NOTE_MAPPING[index];
-    playNote(note, slidersRef.current.volume);
     if (!d) return;   // still loading the word list
+    setModeJustChanged(false);
     const r = ready.current;
-    if (r) setExplain({ note, prevNote: prevNote.current, chain: [...chain.current], decision: d, candidates: r.candidates,
-                        settings: r.settings, thinkMs: r.ms, last: r.last });
+    const x = r ? { note, prevNote: prevNote.current, chain: [...chain.current], decision: d, candidates: r.candidates,
+                    settings: r.settings, thinkMs: r.ms, last: r.last } : null;
+    explained.current.push(x);
+    setExplain(x);
     chain.current = [...chain.current, d.word];
     prevNote.current = note;
+    setLastKey(index);
     Object.assign(debug(), { chain: chain.current, lastDecision: d });
-    setCurrentNote(note);
-    setCurrentWord(d.word);
     const s = d.step, n = s ? Math.abs(s.semitones) : 0;
     const tag = s ? (n === 0 ? "same key" : `${n} key${n > 1 ? "s" : ""} ${s.semitones > 0 ? "right" : "left"} · ${BAND_LABEL[s.band]}`)
       : d.source === "start" ? "first note" : KEY_PLACE(d.targetPitch);
-    setHistory((h) => [...h, { note, word: d.word, timestamp: Date.now(), tag }]);
+    setHistory((h) => [...h, { key: index, note, word: d.word, timestamp: Date.now(), tag, bySimilarity: d.source === "fallback" }]);
     const c = r?.candidates.find((x) => x.word === d.word);
     setContour((pts) => [...pts, { note, midi: midi(note), word: d.word, tone: c ? (c.pitch + c.brightness) / 2 : 5 }]);
     think();
   };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
 
   const onSliderChange = (s: Sliders) => {
     setSliders(s);
@@ -123,80 +173,159 @@ export default function App() {
     think();
   };
 
-  const onButton = (id: string) => {
-    if (id === "clear" || id === "reset") {
-      chain.current = [];
-      prevNote.current = null;
-      debug().chain = chain.current;
-      setHistory([]);
-      setContour([]);
-      setCurrentNote(null);
-      setCurrentWord(null);
-      think();
+  const clearAll = () => {
+    waiting.current = [];
+    chain.current = [];
+    prevNote.current = null;
+    debug().chain = chain.current;
+    setHistory([]);
+    setContour([]);
+    setLastKey(null);
+    explained.current = [];
+    setExplain(null);
+    think();
+  };
+
+  /** Undo the last word: the chain, the history and the chart step back one, and the next step is measured
+   *  from the key before. */
+  const undo = () => {
+    if (!history.length) return;
+    waiting.current = [];
+    const rest = history.slice(0, -1), prev = rest.at(-1);
+    chain.current = chain.current.slice(0, -1);
+    prevNote.current = prev?.note ?? null;
+    debug().chain = chain.current;
+    setHistory(rest);
+    setContour((pts) => pts.slice(0, -1));
+    setLastKey(prev?.key ?? null);
+    explained.current.pop();
+    setExplain(explained.current.at(-1) ?? null);
+    think();
+  };
+
+  /** Play the demo phrase, waiting for the model to think ahead before each note (or ~1.2 s at most). */
+  const playDemo = async () => {
+    const run = ++demoRun.current;
+    clearAll();
+    for (const k of DEMO) {
+      const t0 = performance.now();
+      while (performance.now() - t0 < 1200) {
+        await new Promise((r) => setTimeout(r, 60));
+        if (demoRun.current !== run) return;
+        const d = debug();
+        if (d.step && d.step.seq === d.seq && d.step.source === "model" && performance.now() - t0 > 450) break;
+      }
+      if (demoRun.current !== run) return;
+      onKeyPress(k, true);
     }
   };
 
-  const statusText = status.error ? `error: ${status.error}`
-    : !status.lexicon ? "loading words..." : !status.model ? "loading model... (playing by similarity)" : "model ready";
+  const onButton = (id: string) => {
+    if (id === "clear" || id === "reset") { demoRun.current++; clearAll(); }
+    else if (id === "del") { demoRun.current++; undo(); }
+    else if (id === "demo") void playDemo();
+  };
+
+  // Fit the chart to the space left between its top edge and the keyboard, so nothing runs under the keyboard at any
+  // window size. Measured with the page at rest (not while the sticky word bar is compacted by scrolling).
+  const showChart = contour.length >= 2;
+  useEffect(() => {
+    if (!showChart) return;
+    const fit = () => {
+      const el = chartBox.current, kb = keyboardBox.current;
+      if (window.innerWidth < 640) return setChartH(undefined);   // phones scroll anyway: keep the chart's own shape
+      if (!el || !kb || window.scrollY > 8) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const avail = Math.floor(window.innerHeight - kb.offsetHeight - 12 - top);
+      setChartH(Math.max(170, Math.min(300, avail)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (mainBox.current) ro.observe(mainBox.current);
+    if (keyboardBox.current) ro.observe(keyboardBox.current);
+    window.addEventListener("resize", fit);
+    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
+  }, [showChart, showHow]);
+
+  const current = history.at(-1) ?? null;
+  const statusText = status.error ? "The model couldn't load."
+    : !status.lexicon ? "loading words…" : !status.model ? "loading model… (playing by similarity)" : "model ready";
+  const press = "transition-[transform,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]";
 
   return (
-    <div className="min-h-screen flex flex-col bg-background font-satoshi">
-      <div className="text-center pt-1 md:pt-8">
-        <h3 className="text-[0.5rem] md:text-xs font-semibold text-neutral-400 uppercase tracking-widest animate-in fade-in-0 duration-700">
-          Scroll for History
-        </h3>
-      </div>
-      <div className="text-center pt-8 pb-1 md:pt-8 md:pb-12">
-        <h1 className="text-[5rem] md:text-[6rem] lg:text-[8rem] font-bold text-foreground tracking-tighter leading-none px-2 animate-in fade-in-0 duration-700 delay-100 fill-mode-backwards">
-          Semantic Keyboard
-        </h1>
-        <p className="text-xs text-neutral-400 mt-2">
-          <span data-testid="status">{statusText}</span> ·{" "}
-
-          <button type="button" className="underline underline-offset-2" onClick={() => setShowHow((v) => !v)}
-            aria-expanded={showHow}>how it works</button>
-        </p>
-        <div className="mt-4 flex flex-col items-center gap-2 px-4">
-          <div className="inline-flex rounded-full border border-neutral-300 p-0.5 text-sm" role="group" aria-label="Key mapping">
+    // the keyboard is fixed to the bottom of the window; --kb-h (its measured height) keeps content out from under it
+    <div className="min-h-screen bg-background font-satoshi" style={{ paddingBottom: "calc(var(--kb-h, 300px) + 1rem)" }}>
+      <main ref={mainBox} className={`transition-[padding] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${showHow ? "lg:pr-[28rem]" : ""}`}>
+      {/* top bar: the name, set small like the PT-1's own printed logo, and the controls */}
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 sm:px-6 pt-4 sm:pt-5">
+        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">Semantic Keyboard</h1>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className={`size-2 rounded-full ${status.error ? "bg-red-600" : status.model ? "bg-ready" : "bg-loading animate-pulse"}`} />
+            <span data-testid="status">{statusText}</span>
+            {status.error && (
+              <button type="button" className={`ml-1 underline underline-offset-2 text-foreground ${press}`}
+                onClick={() => window.location.reload()}>Reload to try again</button>
+            )}
+          </span>
+          <div className="inline-flex rounded-full border border-rule bg-background p-0.5 text-sm" role="group" aria-label="Key mapping">
             {(["relational", "absolute"] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={mapping === m}
-                className={`rounded-full px-4 py-1 ${mapping === m ? "bg-foreground text-background" : "text-muted-foreground"}`}
-                onClick={() => { setMapping(m); mappingRef.current = m; think(); }}>
+              <button key={m} type="button" aria-pressed={mapping === m} title={MODE_TEXT[m]}
+                className={`rounded-full px-4 py-1 ${press} ${mapping === m ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                onClick={() => { if (m !== mapping) setModeJustChanged(true); setMapping(m); mappingRef.current = m; think(); }}>
                 {m === "relational" ? "Melody" : "Pitch"}
               </button>
             ))}
           </div>
-          <p className="max-w-xl text-xs text-muted-foreground" data-testid="mapping">{MODE_TEXT[mapping]}</p>
+          <button type="button" className={`pt-label cursor-pointer ${press} hover:bg-foreground hover:text-background hover:border-foreground ${showHow ? "!bg-foreground !text-background !border-foreground" : ""}`}
+            onClick={() => setShowHow((v) => !v)} aria-expanded={showHow}>how it works</button>
         </div>
-        {showHow && (
-          <div className="mx-auto mt-4 max-w-xl px-4 text-left lg:fixed lg:right-6 lg:top-6 lg:z-50 lg:mt-0 lg:w-[26rem]
-                          lg:max-h-[70vh] lg:overflow-auto lg:rounded-xl lg:border lg:border-neutral-200 lg:bg-background/95
-                          lg:p-5 lg:shadow-lg lg:backdrop-blur">
-            <HowItWorks x={explain} />
-          </div>
-        )}
+      </header>
+
+      {/* the stage: the word you just played is the one big thing on the page */}
+      <div className={`sticky top-0 z-30 bg-background px-4 transition-[padding,border-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] border-b
+                       ${isScrolled ? "py-2 border-rule" : "pt-6 pb-2 sm:pt-10 border-transparent"}`}>
+        <WordDisplay current={current} compact={isScrolled} modeName={mapping === "relational" ? "Melody" : "Pitch"}
+                     modeText={MODE_TEXT[mapping]} showMode={modeJustChanged} />
       </div>
-      <div className="w-full flex justify-center px-4 mt-2">
-        <div className="w-full max-w-[680px]">
-          <ContourChart points={contour} />
-        </div>
-      </div>
-      <div className={`display-container sticky top-0 z-30 w-full flex justify-center transition-all duration-300 bg-background ${isScrolled ? "py-0.5 md:py-2" : "py-1 md:py-8"}`}>
-        <div className="flex items-center gap-3 sm:gap-4 md:gap-8 justify-center px-4">
-          <NoteDisplay note={currentNote} />
-          <WordDisplay word={currentWord} />
-        </div>
-      </div>
-      <div className="flex-1 w-full flex justify-center px-2 sm:px-4 md:px-8 pb-[200px] sm:pb-[220px] md:pb-[400px] lg:pb-[500px] xl:pb-[600px]">
-        <div className="w-full max-w-[320px] sm:max-w-[400px] md:max-w-[500px] mt-1 md:mt-8 px-2 flex flex-col max-h-full">
-          <div className="overflow-y-auto flex-1">
-            <PlayHistory history={history} currentNote={currentNote} />
+      {showChart && (
+        <div ref={chartBox} className="w-full flex justify-center px-4">
+          <div className="w-full max-w-[820px]">
+            <ContourChart points={contour} height={chartH} />
           </div>
         </div>
-      </div>
-      <div className="keyboard-container fixed bottom-0 left-0 right-0 bg-background z-40 py-0 sm:py-1 md:py-2 lg:py-4 xl:py-6">
-        <div className="flex items-center justify-center">
-          <Keyboard onKeyPress={onKeyPress} onButton={onButton} sliders={sliders} onSliderChange={onSliderChange} />
+      )}
+      {showHow && (
+        // phones/tablets: in the page flow; desktop: a full-height side panel, with the page and the keyboard pushed
+        // left (lg:pr on <main> and on the keyboard bar) so nothing is covered
+        <aside className="mx-auto mt-4 max-w-xl px-4 text-left lg:fixed lg:right-4 lg:top-4 lg:z-50 lg:mt-0 lg:w-[26rem]
+                          lg:bottom-4 lg:overflow-auto lg:rounded-xl lg:border lg:border-rule
+                          lg:flex lg:flex-col lg:bg-background lg:p-6 lg:shadow-[0_8px_24px_-8px_rgb(31_30_36/0.18)]
+                          animate-in fade-in-0 lg:slide-in-from-right-2 duration-200" aria-label="How it works">
+          <div className="mb-5 flex shrink-0 items-center justify-between">
+            <h2 className="pt-label">how it works</h2>
+            <button type="button" className={`-mr-2 grid size-8 place-items-center rounded-md text-muted-foreground hover:text-foreground hover:bg-rule/60 ${press}`}
+              onClick={() => setShowHow(false)} aria-label="Close panel">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+            </button>
+          </div>
+          <div className="flex-1"><HowItWorks x={explain} /></div>
+        </aside>
+      )}
+      {history.length > 0 && (
+        <section className="w-full flex justify-center px-4 mt-8 md:mt-10" aria-label="History">
+          <div className="w-full max-w-xl flex flex-col items-start gap-3">
+            <h2 className="pt-label">played so far</h2>
+            <PlayHistory history={history} />
+          </div>
+        </section>
+      )}
+      </main>
+      <div ref={keyboardBox} className={`keyboard-container fixed bottom-0 left-0 right-0 bg-background z-40 py-1 md:py-2 lg:py-3
+                                         transition-[padding] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${showHow ? "lg:pr-[28rem]" : ""}`}>
+        <div className="flex items-center justify-center origin-bottom transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+             style={kbScale < 1 ? { transform: `scale(${kbScale})` } : undefined}>
+          <Keyboard onKeyPress={onKeyPress} onButton={onButton} sliders={sliders} onSliderChange={onSliderChange} lastKey={lastKey} />
         </div>
       </div>
     </div>
