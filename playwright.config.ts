@@ -8,7 +8,9 @@ export default defineConfig({
   testDir: "tests/e2e",
   testMatch: "*.pw.ts",
   timeout: 120_000,
-  use: { baseURL: deployed ?? "http://localhost:4173", viewport: { width: 1920, height: 1080 } },
+  // muted: the agent tests press hundreds of keys, and headless browsers still play sound through the speakers
+  use: { baseURL: deployed ?? "http://localhost:4173", viewport: { width: 1920, height: 1080 },
+         launchOptions: { args: ["--mute-audio"] } },
   webServer: deployed ? undefined
     : { command: "pnpm build && pnpm preview --port 4173 --strictPort", url: "http://localhost:4173", timeout: 120_000 },
 });

@@ -1,4 +1,12 @@
-@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap");
+/* Montserrat ExtraBold, Latin subset, served from this site (SIL OFL: ../fonts/Montserrat-OFL.txt). Nothing is
+   loaded from other sites, so the page can be cross-origin isolated in every browser (the model's threads need it). */
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("../fonts/Montserrat-ExtraBold-latin.woff2") format("woff2");
+}
 
 .casio {
   display: block;

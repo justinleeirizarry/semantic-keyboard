@@ -3,10 +3,10 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 // Cross-origin isolation lets the model run on several threads (see public/_headers for the hosted copy).
-// "credentialless" rather than "require-corp" so the Google Fonts stylesheet still loads.
+// "require-corp" (not "credentialless", which Safari lacks): everything the page loads comes from its own site.
 const isolation = {
   'Cross-Origin-Opener-Policy': 'same-origin',
-  'Cross-Origin-Embedder-Policy': 'credentialless',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
 }
 
 // https://vite.dev/config/

@@ -144,10 +144,10 @@ the "proposed next" lists in `pt1-system-one/HANDOFF.md` are history, not a to-d
 5. **Performance** (branch `model-first`, done): the worker answers only the newest step, scores in chunks of 12 and
    yields between them (a model run never lets messages in otherwise, so presses queued behind stale work), thinks
    ahead while idle (scores what would follow the 6 nearest keys' words), runs on up to 4 threads when the page is
-   cross-origin isolated (`vite.config.ts` headers; `public/_headers` for Cloudflare; COEP `credentialless` so the
-   Google font still loads), and a pressed key waits up to 250 ms for the model's word (the note sounds at once).
+   cross-origin isolated (`vite.config.ts` headers; `public/_headers` for Cloudflare; COEP `require-corp`; the keyboard's
+   Montserrat font is served from `src/fonts/`, so nothing comes from other sites), and a pressed key waits up to 250 ms for the model's word (the note sounds at once).
    Notes picked without the model, playing every 0.25 / 0.4 / 0.6 / 0.8 s in desktop Chrome: before 100 / 93 / 60 /
-   13%; now 0 / 0 / 0 / 0% (one thread: 90 / 83 / 57 / 7%, so without isolation, e.g. Safari, little changed).
+   13%; now 0 / 0 / 0 / 0% (one thread: 90 / 83 / 57 / 7%, so a page without isolation gains little).
    Still open: graph fusion, trimming the word-piece table (model ~23 -> ~12-14 MB, estimate), and for one thread,
    fewer words per step. Measure each with Playwright.
 6. **Coherence** (optional): v5 traded chain coherence (89% -> 82%) for better next-word picks. If drifting chains
