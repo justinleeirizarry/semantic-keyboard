@@ -35,7 +35,7 @@ const SLIDER_HINT: Record<keyof Sliders, string> = {
 
 const BUTTON_PRINT: [string, string][] = [
   ["clear", "clear"], ["del", "del"], ["down", "▼"], ["up", "▲"], ["select", "select"], ["reset", "reset"],
-  ["demo", "demo"], ["memory", "memory"],
+  ["demo", "demo."], ["memory", "memory"],
 ];
 
 const BUTTONS: [string, string, string][] = [
@@ -121,9 +121,11 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
                     title={BUTTON_HINT[id]} aria-disabled={BUTTON_HINT[id] ? undefined : true} />
                 ))}
               </div>
-              {/* printed names under the small buttons (Down / Up sit under the "tempo" label, so just arrows) */}
+              {/* printed names above the small buttons, as on the real PT-1 (Down / Up: arrows under the "tempo" label) */}
               <div className="button-labels" aria-hidden>
-                {BUTTON_PRINT.map(([id, text]) => <span key={id} className={`button-label ${id}-label`}>{text}</span>)}
+                {BUTTON_PRINT.map(([id, text]) => (
+                  <span key={id} className={`button-label ${id}-label ${id === "down" || id === "up" ? "arrow" : ""}`}><span>{text}</span></span>
+                ))}
               </div>
             </div>
             <div className="keys-container">

@@ -437,13 +437,14 @@
     0 6px 2px -3px rgba(76, 74, 72, 0.7);
 }
 
-/* printed names under the small buttons, in the same ink as the control labels; centred under each 9px button */
+/* printed names above the small buttons, as on the real PT-1: the name, then a small square dot just over the
+   button; under the boxed "tempo" label, Down and Up get white arrows in small dark squares */
 .button-labels {
   position: absolute;
-  top: 58px;
+  top: 14px;
   left: 0;
   width: 745px;
-  height: 10px;
+  height: 20px;
   font-family: sans-serif;
   color: #4f4949;
   pointer-events: none;
@@ -451,12 +452,38 @@
 
 .button-label {
   position: absolute;
-  width: 24px;
-  margin-left: -7.5px;
-  text-align: center;
-  font-size: 0.3rem;
+  bottom: 0;
+  width: 26px;
+  margin-left: -8.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.36rem;
   letter-spacing: 0.2px;
   line-height: 1;
+}
+
+.button-label::after {
+  content: "";
+  width: 2px;
+  height: 2px;
+  background: #4f4949;
+}
+
+.button-label.arrow::after {
+  display: none;
+}
+
+.button-label.arrow span {
+  display: grid;
+  place-items: center;
+  width: 7px;
+  height: 7px;
+  margin-bottom: 1px;
+  background: #3a3436;
+  color: #f4f2ea;
+  font-size: 0.3rem;
 }
 
 .clear-label { left: 350px; }
