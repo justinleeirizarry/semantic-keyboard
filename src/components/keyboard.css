@@ -437,6 +437,37 @@
     0 6px 2px -3px rgba(76, 74, 72, 0.7);
 }
 
+/* printed names under the small buttons, in the same ink as the control labels; centred under each 9px button */
+.button-labels {
+  position: absolute;
+  top: 58px;
+  left: 0;
+  width: 745px;
+  height: 10px;
+  font-family: sans-serif;
+  color: #4f4949;
+  pointer-events: none;
+}
+
+.button-label {
+  position: absolute;
+  width: 24px;
+  margin-left: -7.5px;
+  text-align: center;
+  font-size: 0.3rem;
+  letter-spacing: 0.2px;
+  line-height: 1;
+}
+
+.clear-label { left: 350px; }
+.del-label { left: 375px; }
+.down-label { left: 400px; }
+.up-label { left: 425px; }
+.select-label { left: 450px; }
+.reset-label { left: 475px; }
+.demo-label { left: 500px; }
+.memory-label { left: 525px; }
+
 .btn {
   display: block;
   width: 9px;

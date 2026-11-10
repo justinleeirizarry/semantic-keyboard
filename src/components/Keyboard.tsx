@@ -33,6 +33,11 @@ const SLIDER_HINT: Record<keyof Sliders, string> = {
   tone: "Tone: tilt the words darker (left) or brighter (right)",
 };
 
+const BUTTON_PRINT: [string, string][] = [
+  ["clear", "clear"], ["del", "del"], ["down", "▼"], ["up", "▲"], ["select", "select"], ["reset", "reset"],
+  ["demo", "demo"], ["memory", "memory"],
+];
+
 const BUTTONS: [string, string, string][] = [
   ["clear", "clear btn", "Clear"], ["del", "del btn", "Delete"], ["down", "down btn", "Down"], ["up", "up btn", "Up"],
   ["select", "select btn", "Select"], ["reset", "reset btn", "Reset"], ["demo", "demo btn", "Demo"],
@@ -115,6 +120,10 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
                     onClick={() => handleButtonPress(id)} aria-label={BUTTON_HINT[id] ? label : `${label} (not used)`}
                     title={BUTTON_HINT[id]} aria-disabled={BUTTON_HINT[id] ? undefined : true} />
                 ))}
+              </div>
+              {/* printed names under the small buttons (Down / Up sit under the "tempo" label, so just arrows) */}
+              <div className="button-labels" aria-hidden>
+                {BUTTON_PRINT.map(([id, text]) => <span key={id} className={`button-label ${id}-label`}>{text}</span>)}
               </div>
             </div>
             <div className="keys-container">
