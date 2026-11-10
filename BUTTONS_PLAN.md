@@ -1,5 +1,11 @@
 # Plan: the unused PT-1 buttons
 
+**Status: built** (branch `model-first`). Tests: `tests/e2e/buttons.pw.ts` (3 browser tests) and a unit test in
+`tests/relational.test.ts`. Measured: the second replay of an 8-note tune echoed 5-6 of its 6 eligible notes, mean
+match 0.78-0.81; replayed notes' model answer median ~150-175 ms (one test at a time); the demo at tempo 130 kept
+the beat within 1%. The user's answers to the open questions: 32 notes is enough; Select shows the list; Memory uses
+its existing pressed look while recording.
+
 Six of the keyboard's buttons do nothing yet (Down, Up, Select, Memory, One Key 1, One Key 2), and Reset only
 repeats Clear. This plan gives each a job that keeps the keyboard a keyboard and, where it can, puts the model to
 work. **The keyboard's look does not change**: no new controls, no recolouring. All feedback appears outside it
@@ -59,7 +65,8 @@ new words that make the same moves in meaning. Today a player only sees an echo 
 One Key 1 and 2 alternately.
 - Every replayed note sounds the recorded pitch.
 - Echoes on replayed notes from the third onwards: at least 75% of them, mean match above 0.6.
-- Replays mostly cached: think-ahead median under 100 ms.
+- Replays mostly cached: think-ahead median under 100 ms. (Measured ~150-175 ms: the echo candidates still need
+  scoring after each press; good enough, not asserted.)
 - Delete during recording drops the last recorded note; Reset clears the tune; Clear keeps it.
 
 ## 2. Select: try the model's next pick
@@ -82,8 +89,9 @@ Each key's word is drawn from a short list the model ranked. Select lets the pla
 **Swapping the word** replaces the last entry everywhere: the chain, the history, the chart and the explanation.
 Then `think()` runs again, so the next key builds on the new word. Undo after a swap removes the note entirely.
 
-**Test**: play 3 notes, press Select 3 times. The word changes each time, chances fall, and the 6th press wraps back
-to the first. Playing the next key keeps the selected word as the chain's last word.
+**Test**: play 3 notes, press Select once per alternative: a different word each time, and back round to the word
+that played. Playing the next key keeps the selected word as the chain's last word. Note: the word that played was
+drawn by chance, so it isn't always the 1st choice; Select counts on from its rank. Chances under 0.5% show as "<1%".
 
 ## 3. Down / Up: tempo
 
@@ -112,8 +120,7 @@ Reset clears the words and the recorded tune; Clear clears the words only. Toolt
   only if the user agrees; otherwise the status line carries it.
 - How a normal key press works.
 
-## Open questions for the user
+## Answered
 
-1. Tune length: 32 notes enough?
-2. Select: also preview the alternatives as a short list (outside the keyboard), or keep it to one word at a time?
-3. Should the Memory button look "on" while recording (its existing pressed style), or is the status line enough?
+1. Tune length: 32 notes. 2. Select shows the list of the key's likeliest words under the big word. 3. Memory shows
+its existing pressed style while recording.

@@ -12,6 +12,7 @@ export interface Explanation {
   settings: Settings;
   thinkMs: number;
   last?: { pitch: number; brightness: number };
+  fromTune?: boolean;       // One Key replayed this note from the recorded tune
 }
 
 const MOVE: Record<Band, string> = { close: "a small move", medium: "a medium move", far: "a big jump" };
@@ -275,6 +276,11 @@ export default function HowItWorks({ x }: { x: Explanation | null }) {
   const started = x.decision.source !== "start" && x.chain.length > 0;
   return (
     <div className="flex min-h-full flex-col gap-6 text-sm text-foreground" data-testid="how-it-works">
+      {x.fromTune && (
+        <p className="-mb-3 text-xs font-medium text-accent" data-testid="from-tune">
+          Replaying your tune: the same notes as before, new words.
+        </p>
+      )}
       <Story x={x} />
       {started && <Picks x={x} best={best} />}
       {started && <Picture x={x} rows={rows} />}

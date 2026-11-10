@@ -13,7 +13,8 @@ import type { FromWorker, ToWorker } from "./engine/engine.worker";
 const MODEL_BASE = import.meta.env.VITE_MODEL_BASE ?? "/model/";
 
 export interface PlayedNote { key: number; note: string; word: string; timestamp: number; tag?: string;
-                             bySimilarity?: boolean }   // true when the model hadn't finished thinking
+                             bySimilarity?: boolean;    // true when the model hadn't finished thinking
+                             choice?: number }          // after Select: which of the key's likeliest words this is (0 = most likely)
 
 // The demo phrase: the idea in nine notes. Small steps stay close, a leap jumps away, a falling run darkens,
 // a leap down lands somewhere new. White-key indices.
@@ -21,6 +22,9 @@ export interface PlayedNote { key: number; note: string; word: string; timestamp
 // sounds at once, only its word may appear a moment later.
 const WORD_WAIT_MS = 250;
 const DEMO = [4, 4, 5, 4, 12, 11, 10, 9, 1];
+const TUNE_MAX = 32;                       // notes Memory can hold
+const TEMPO = { min: 60, max: 180, step: 10, start: 100 };   // beats per minute, for the demo
+const NOTICE_MS = 2500;                    // how long a passing message (tempo, "nothing recorded") stays up
 
 const BAND_LABEL: Record<Band, string> = { close: "small move", medium: "medium move", far: "big jump" };
 const KEY_PLACE = (register: number) =>
@@ -29,6 +33,7 @@ const MODE_TEXT: Record<Mapping, string> = {
   relational: "How far you move between keys picks the word: stay close and the words stay similar, jump across the keyboard and they leap somewhere new. Moving right makes words brighter, moving left darker.",
   absolute: "Each key has its own tone: keys on the left pick deep, dark words, keys on the right light, bright ones.",
 };
+interface Press { key: number; from: "player" | "demo" | "tune" }
 interface StepInfo { seq: number; source: string; candidates: Candidate[]; ms: number }
 
 declare global {
@@ -89,7 +94,7 @@ export default function App() {
   // arrives before that answer must not reuse the old one (it would repeat the last word and measure the step from
   // the wrong key), so it sounds at once and its word waits here until the answer comes.
   const decidedFor = useRef(-1);          // the step the current decisions answer
-  const waiting = useRef<number[]>([]);   // keys pressed before their step was answered
+  const waiting = useRef<Press[]>([]);    // keys pressed before their step was answered
   const decidedBy = useRef<"start" | "fallback" | "model">("start");   // who answered the current step
   const waitStart = useRef(0);            // when the first waiting key started waiting
   const modelReady = useRef(false);
@@ -99,13 +104,31 @@ export default function App() {
   const ready = useRef<{ candidates: Candidate[]; ms: number; settings: Settings;
                           last?: { pitch: number; brightness: number } } | null>(null);
 
+  // Memory and One Key: a recorded tune (key indices) that One Key replays a note per tap, with new words
+  const tune = useRef<number[]>([]);
+  const [recording, setRecording] = useState(false);
+  const recordingRef = useRef(false);
+  const [tuneLen, setTuneLen] = useState(0);
+  const replayAt = useRef(0);              // the next note One Key will play
+  const nextKeyHint = useRef<number | undefined>(undefined);   // during a replay the next key is known: think about it first
+  const tempoRef = useRef(TEMPO.start);
+  const [notice, setNotice] = useState<string | null>(null);   // a message beside the status: recording, replay, tempo
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const say = (text: string | null, passing = false) => {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    setNotice(text);
+    if (passing) noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS);
+  };
+  const [showChoices, setShowChoices] = useState(false);   // Select was pressed for the current note: list its words
+
   /** Ask the worker what every key would play next. */
   const think = useCallback(() => {
     debug().seq = ++seq.current;   // the step the keys are waiting on
     const settings = { tone: slidersRef.current.tone, mode: slidersRef.current.mode, mapping: mappingRef.current };
     settingsAt.current[seq.current] = settings;
     const msg: ToWorker = { type: "step", seq: seq.current, chain: [...chain.current], settings, notes: NOTE_MAPPING,
-                            prevNote: chain.current.length ? prevNote.current : null, played: [...played.current] };
+                            prevNote: chain.current.length ? prevNote.current : null, played: [...played.current],
+                            nextKey: nextKeyHint.current };
     worker.current?.postMessage(msg);
   }, []);
 
@@ -148,11 +171,19 @@ export default function App() {
     return () => { w.terminate(); window.removeEventListener("scroll", onScroll); };
   }, [think]);
 
-  const onKeyPress = (index: number, fromDemo = false) => {
-    if (!fromDemo) demoRun.current++;
+  const onKeyPress = (index: number, from: Press["from"] = "player") => {
+    if (from !== "demo") demoRun.current++;
+    if (from === "player") {
+      nextKeyHint.current = undefined;
+      if (recordingRef.current) {
+        tune.current.push(index);
+        setTuneLen(tune.current.length);
+        if (tune.current.length >= TUNE_MAX) stopRecording();
+      } else say(null);
+    }
     playNote(NOTE_MAPPING[index], slidersRef.current.volume);
     if (!waiting.current.length) waitStart.current = performance.now();
-    waiting.current.push(index);
+    waiting.current.push({ key: index, from });
     flush();
   };
 
@@ -171,14 +202,15 @@ export default function App() {
   flushRef.current = flush;
 
   /** Give a pressed key its word, from the decisions for the current step. */
-  const commit = (index: number) => {
+  const commit = ({ key: index, from }: Press) => {
     const d = decisions.current[index];
     const note = NOTE_MAPPING[index];
     if (!d) return;   // still loading the word list
     setModeJustChanged(false);
     const r = ready.current;
     const x = r ? { note, prevNote: prevNote.current, chain: [...chain.current], decision: d, candidates: r.candidates,
-                    settings: r.settings, thinkMs: r.ms, last: r.last } : null;
+                    settings: r.settings, thinkMs: r.ms, last: r.last, fromTune: from === "tune" } : null;
+    setShowChoices(false);
     explained.current.push(x);
     setExplain(x);
     const chainLen = chain.current.length;   // the chart counts every note; the chain may have been restarted
@@ -190,7 +222,7 @@ export default function App() {
     const s = d.step, n = s ? Math.abs(s.semitones) : 0;
     const tag = s ? (n === 0 ? "same key" : `${n} key${n > 1 ? "s" : ""} ${s.semitones > 0 ? "right" : "left"} · ${BAND_LABEL[s.band]}`)
       : d.source === "start" ? "first note" : KEY_PLACE(d.targetPitch);
-    const echoTag = d.echo ? ` · repeats ${d.echo.from[0]} → ${d.echo.from[1]}` : "";
+    const echoTag = (d.echo ? ` · repeats ${d.echo.from[0]} → ${d.echo.from[1]}` : "") + (from === "tune" ? " · from your tune" : "");
     setHistory((h) => [...h, { key: index, note, word: d.word, timestamp: Date.now(), tag: tag + echoTag, bySimilarity: d.source === "fallback" }]);
     const c = r?.candidates.find((x) => x.word === d.word);
     setContour((pts) => {
@@ -206,6 +238,66 @@ export default function App() {
     setSliders(s);
     slidersRef.current = s;
     think();
+  };
+
+  const stopRecording = () => {
+    recordingRef.current = false;
+    setRecording(false);
+    replayAt.current = 0;
+    const n = tune.current.length;
+    say(n ? `tune saved · ${n} notes · tap One Key to play it` : "nothing recorded", !n);
+  };
+
+  /** Memory: start recording a tune, or stop and keep it. */
+  const toggleMemory = () => {
+    if (recordingRef.current) return stopRecording();
+    tune.current = [];
+    setTuneLen(0);
+    recordingRef.current = true;
+    setRecording(true);
+    say(null);
+  };
+
+  /** One Key: play the recorded tune's next note. The words are picked afresh, so the tune comes back with new words
+   *  (and, from its third note, echoes of the moves the words made the first time). */
+  const playTuneNote = () => {
+    if (recordingRef.current) stopRecording();
+    const t = tune.current;
+    if (!t.length) return say("no tune yet: press Memory, play a few notes, press Memory again", true);
+    const i = replayAt.current % t.length;
+    replayAt.current = i + 1;
+    nextKeyHint.current = t[(i + 1) % t.length];
+    say(`playing your tune · note ${i + 1} of ${t.length}${mappingRef.current === "absolute" ? " · echoes happen in Melody" : ""}`);
+    onKeyPress(t[i], "tune");
+  };
+
+  /** Select: swap the last word for the key's next likeliest word (and round again after the last). */
+  const nextChoice = () => {
+    const x = explained.current.at(-1), last = history.at(-1);
+    const alts = x?.decision.alternatives;
+    if (!x || !last || !alts || alts.length < 2) return say("play a note first, then Select tries its other words", true);
+    const now = last.choice ?? alts.findIndex((a) => a.word === last.word);
+    const i = (now + 1) % alts.length, alt = alts[i];
+    const echo = x.decision.echo ? { ...x.decision.echo, match: alt.match ?? 0 } : undefined;
+    const nx: Explanation = { ...x, decision: { ...x.decision, word: alt.word, echo } };
+    explained.current[explained.current.length - 1] = nx;
+    setExplain(nx);
+    chain.current = [...chain.current.slice(0, -1), alt.word];
+    Object.assign(debug(), { chain: chain.current, lastDecision: nx.decision });
+    const c = x.candidates.find((c) => c.word === alt.word);
+    setHistory((h) => [...h.slice(0, -1), { ...last, word: alt.word, choice: i }]);
+    setContour((pts) => [...pts.slice(0, -1), { ...pts[pts.length - 1], word: alt.word,
+                                                tone: c ? (c.pitch + c.brightness) / 2 : 5, dir: c?.dir }]);
+    setShowChoices(true);
+    playNote(x.note, slidersRef.current.volume);
+    waiting.current = [];
+    think();
+  };
+
+  const changeTempo = (by: number) => {
+    const t = Math.min(TEMPO.max, Math.max(TEMPO.min, tempoRef.current + by));
+    tempoRef.current = t;
+    say(`tempo ${t}`, true);
   };
 
   const clearAll = () => {
@@ -240,27 +332,47 @@ export default function App() {
     think();
   };
 
-  /** Play the demo phrase, waiting for the model to think ahead before each note (or ~1.2 s at most). */
+  /** Play the demo phrase, a note per beat at the current tempo. */
   const playDemo = async () => {
     const run = ++demoRun.current;
     clearAll();
-    for (const k of DEMO) {
-      const t0 = performance.now();
-      while (performance.now() - t0 < 1200) {
-        await new Promise((r) => setTimeout(r, 60));
-        if (demoRun.current !== run) return;
-        const d = debug();
-        if (d.step && d.step.seq === d.seq && d.step.source === "model" && performance.now() - t0 > 450) break;
+    for (const [i, k] of DEMO.entries()) {
+      if (i > 0) {
+        const t0 = performance.now();
+        while (performance.now() - t0 < 60000 / tempoRef.current) {
+          await new Promise((r) => setTimeout(r, 20));
+          if (demoRun.current !== run) return;
+        }
       }
       if (demoRun.current !== run) return;
-      onKeyPress(k, true);
+      onKeyPress(k, "demo");
     }
   };
 
   const onButton = (id: string) => {
-    if (id === "clear" || id === "reset") { demoRun.current++; clearAll(); }
-    else if (id === "del") { demoRun.current++; undo(); }
+    if (id === "clear") { demoRun.current++; clearAll(); }
+    else if (id === "reset") {
+      demoRun.current++;
+      tune.current = [];
+      setTuneLen(0);
+      recordingRef.current = false;
+      setRecording(false);
+      replayAt.current = 0;
+      nextKeyHint.current = undefined;
+      clearAll();
+      say("cleared everything, recorded tune too", true);
+    }
+    else if (id === "del") {
+      demoRun.current++;
+      if (recordingRef.current && tune.current.length) { tune.current.pop(); setTuneLen(tune.current.length); }
+      undo();
+    }
     else if (id === "demo") void playDemo();
+    else if (id === "memory") toggleMemory();
+    else if (id === "onekey1" || id === "onekey2") playTuneNote();
+    else if (id === "select") nextChoice();
+    else if (id === "down") changeTempo(-TEMPO.step);
+    else if (id === "up") changeTempo(TEMPO.step);
   };
 
   // Fit the chart to the space left between its top edge and the keyboard, so nothing runs under the keyboard at any
@@ -300,6 +412,9 @@ export default function App() {
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className={`size-2 rounded-full ${status.error ? "bg-red-600" : status.model ? "bg-ready" : "bg-loading animate-pulse"}`} />
             <span data-testid="status">{statusText}</span>
+            {(recording || notice) && (
+              <span data-testid="notice" className="text-foreground">· {recording ? `recording · ${tuneLen} note${tuneLen === 1 ? "" : "s"}` : notice}</span>
+            )}
             {status.error && (
               <button type="button" className={`ml-1 underline underline-offset-2 text-foreground ${press}`}
                 onClick={() => window.location.reload()}>Reload to try again</button>
@@ -323,7 +438,8 @@ export default function App() {
       <div className={`sticky top-0 z-30 bg-background px-4 transition-[padding,border-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] border-b
                        ${isScrolled ? "py-2 border-rule" : "pt-6 pb-2 sm:pt-10 border-transparent"}`}>
         <WordDisplay current={current} compact={isScrolled} modeName={mapping === "relational" ? "Melody" : "Pitch"}
-                     modeText={MODE_TEXT[mapping]} showMode={modeJustChanged} />
+                     modeText={MODE_TEXT[mapping]} showMode={modeJustChanged}
+                     choices={showChoices ? explain?.decision.alternatives : undefined} />
       </div>
       {showChart && dims && (
         // two views of the same notes: the melody beside the words' tone, or the words on the map of directions
@@ -377,7 +493,8 @@ export default function App() {
                                          transition-[padding] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${showHow ? "lg:pr-[28rem]" : ""}`}>
         <div className="flex items-center justify-center origin-bottom transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
              style={kbScale < 1 ? { transform: `scale(${kbScale})` } : undefined}>
-          <Keyboard onKeyPress={onKeyPress} onButton={onButton} sliders={sliders} onSliderChange={onSliderChange} lastKey={lastKey} />
+          <Keyboard onKeyPress={(k) => onKeyPress(k)} onButton={onButton} sliders={sliders} onSliderChange={onSliderChange}
+                    lastKey={lastKey} latched={recording ? ["memory"] : []} />
         </div>
       </div>
     </div>

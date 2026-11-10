@@ -150,8 +150,9 @@ the "proposed next" lists in `pt1-system-one/HANDOFF.md` are history, not a to-d
    13%; now 0 / 0 / 0 / 0% (one thread: 90 / 83 / 57 / 7%, so a page without isolation gains little).
    Still open: graph fusion, trimming the word-piece table (model ~23 -> ~12-14 MB, estimate), and for one thread,
    fewer words per step. Measure each with Playwright.
-5b. **Unused buttons**: plan in `BUTTONS_PLAN.md` (Memory + One Key replay a recorded tune with new words; Select
-   tries the model's next pick; Down / Up are tempo; Reset also clears the tune). Not started.
+5b. **Unused buttons** (built, branch `model-first`; see `BUTTONS_PLAN.md`): Memory records a tune and One Key
+   replays it with new words that echo the old moves; Select steps through a key's likeliest words (listed under the
+   word); Down / Up set the demo's tempo; Reset also clears the tune. Tests: `tests/e2e/buttons.pw.ts`.
 5c. **"Same shape, new words" card + tidier word map**: mock-up approved in principle (bars of the 5 qualities per
    repeated move, three small drawings, colour = which time you played the pattern). **Colours undecided**: the user
    rejected grey/blue/orange, keyboard-button hues, primaries and muted sets, so ask before choosing.

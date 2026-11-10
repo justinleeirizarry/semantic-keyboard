@@ -2,6 +2,10 @@
 // note it was and what your move did. The current mode's rule only shows when it's needed: before the first note,
 // and in the small line right after you switch between Melody and Pitch (until the next note).
 import type { PlayedNote } from "../App";
+import type { Alternative } from "../engine/brain";
+
+const pct = (chance: number) => (chance < 0.005 ? "<1%" : `${Math.round(chance * 100)}%`);
+const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
 
 // one size for the word and its placeholder, stepping down on short windows so the chart still fits above the keyboard
 const WORD = "text-5xl sm:text-7xl lg:text-8xl xl:text-9xl [@media(min-height:761px)_and_(max-height:900px)]:lg:text-8xl " +
@@ -16,9 +20,10 @@ interface Props {
   modeName: string;    // "Melody" or "Pitch"
   modeText: string;    // that mode's rule, in plain words
   showMode: boolean;   // the mode was just switched
+  choices?: Alternative[];   // after Select: the key's likeliest words, to show which one is playing
 }
 
-export default function WordDisplay({ current, compact = false, modeName, modeText, showMode }: Props) {
+export default function WordDisplay({ current, compact = false, modeName, modeText, showMode, choices }: Props) {
   const size = compact ? COMPACT : WORD;
 
   if (!current)
@@ -33,7 +38,9 @@ export default function WordDisplay({ current, compact = false, modeName, modeTe
       </div>
     );
 
-  const facts = [current.tag, current.bySimilarity && "picked by closeness of meaning alone: you played before the model finished"].filter(Boolean);
+  const chosen = current.choice !== undefined && choices?.[current.choice];
+  const facts = [current.tag, chosen && `${ordinal(current.choice! + 1)} choice · ${pct(chosen.chance)}`,
+                 current.bySimilarity && "picked by closeness of meaning alone: you played before the model finished"].filter(Boolean);
   return (
     <div className="flex flex-col items-center gap-1 text-center min-w-0">
       <p className="flex min-h-5 max-w-[60ch] flex-wrap items-baseline justify-center gap-x-2 text-sm text-muted-foreground text-balance">
@@ -50,6 +57,17 @@ export default function WordDisplay({ current, compact = false, modeName, modeTe
         )}
       </p>
       <div className={`${size} max-w-full truncate text-foreground`} data-testid="word">{current.word}</div>
+      {choices && !compact && (
+        // Select steps through these: the key's likeliest words and how likely each was to play
+        <ol className="flex max-w-[70ch] flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground" data-testid="choices"
+            aria-label="This key's likeliest words">
+          {choices.map((c) => (
+            <li key={c.word} className={c.word === current.word ? "font-semibold text-foreground" : undefined}>
+              {c.word} <span className="tabular-nums text-xs">{pct(c.chance)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

@@ -19,7 +19,8 @@ import {
 export type ToWorker =
   | { type: "init"; base: string }
   | { type: "step"; seq: number; chain: string[]; settings: Settings; notes: Record<number, string>; prevNote: string | null;
-      played: string[] };   // the note each chain word was played on (for echoes)
+      played: string[];     // the note each chain word was played on (for echoes)
+      nextKey?: number };   // the key that will be pressed next, when known (replaying a recorded tune)
 type StepMsg = Extract<ToWorker, { type: "step" }>;
 export type FromWorker =
   | { type: "ready"; part: "lexicon" | "model"; ms: number; dims?: string[]; threads?: number }   // dims: the named directions, if any
@@ -99,7 +100,7 @@ async function score(ctx: string, words: string[]): Promise<boolean> {
 const candidatesFor = (l: Lexicon, chain: string[], relational: boolean) =>
   relational ? bandCandidates(l, chain) : candidates(l, chain);
 
-async function step({ seq, chain, settings, notes, prevNote, played }: StepMsg) {
+async function step({ seq, chain, settings, notes, prevNote, played, nextKey }: StepMsg) {
   if (!lex) return;
   const l = lex;
   const t0 = performance.now();
@@ -108,7 +109,7 @@ async function step({ seq, chain, settings, notes, prevNote, played }: StepMsg) 
     for (const c of cands) c.dir = lex.position(c.word);
     const decisions = decide(cands, notes, settings, "start");
     post({ type: "step", seq, chain, source: "start", decisions, candidates: cands, ms: performance.now() - t0 });
-    if (scorer) await thinkAhead(chain, decisions, notes, played, settings.mapping === "relational");
+    if (scorer) await thinkAhead(chain, decisions, notes, played, settings.mapping === "relational", nextKey);
     return;
   }
   // relational: the step from the previous note decides each key's band and direction; absolute: fixed pitch per key
@@ -143,16 +144,17 @@ async function step({ seq, chain, settings, notes, prevNote, played }: StepMsg) 
   post({ type: "step", seq, chain, source: "model", decisions, candidates: cands, ms: performance.now() - t0, last,
          coherence });
   // after the next press there is a previous note, so the next step is relational whenever the mode is
-  await thinkAhead(chain, decisions, notes, played, settings.mapping === "relational");
+  await thinkAhead(chain, decisions, notes, played, settings.mapping === "relational", nextKey);
 }
 
-/** While no key is pressed, score the candidates that would follow the words the nearest keys play now, so the
- *  model's next answer is mostly cached. Stops as soon as a key is pressed. */
+/** While no key is pressed, score the candidates that would follow the words the nearest keys play now (the known
+ *  next key first, during a replay), so the model's next answer is mostly cached. Stops as soon as a key is pressed. */
 async function thinkAhead(chain: string[], decisions: Record<number, Decision>, notes: Record<number, string>,
-                          played: string[], relational: boolean) {
+                          played: string[], relational: boolean, nextKey?: number) {
   const here = played.length ? midi(played[played.length - 1]) : 60;
+  const far = (k: number) => (k === nextKey ? -1 : Math.abs(midi(notes[k]) - here));
   const words = Object.entries(decisions)
-    .sort(([a], [b]) => Math.abs(midi(notes[+a]) - here) - Math.abs(midi(notes[+b]) - here))
+    .sort(([a], [b]) => far(+a) - far(+b))
     .map(([, d]) => d.word)
     .filter((w, i, all) => all.indexOf(w) === i)
     .slice(0, AHEAD_WORDS);

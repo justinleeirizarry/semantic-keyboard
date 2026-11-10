@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Lexicon } from "../src/engine/lexicon";
-import { BANDS, bandCandidates, bandFor, decideRelational, PER_BAND } from "../src/engine/brain";
+import { ALTERNATIVES, BANDS, bandCandidates, bandFor, decideRelational, PER_BAND } from "../src/engine/brain";
 
 const M = (f: string) => new URL(`../public/model/${f}`, import.meta.url);
 const buf = readFileSync(M("word_vectors.bin"));
@@ -50,5 +50,23 @@ describe("relational mode", () => {
     console.log(`mean move: rising step ${up.toFixed(2)}, falling step ${down.toFixed(2)} (pitch + brightness rating points)`);
     expect(up).toBeGreaterThan(0);
     expect(down).toBeLessThan(0);
+  });
+
+  it("keeps each key's likeliest words for Select, most likely first, with the played word among them", () => {
+    const notes = { 0: "C4", 4: "E4", 7: "G4" } as Record<number, string>;
+    for (const w of words.slice(0, 20)) {
+      const cands = bandCandidates(lex, [w]);
+      if (!cands.length) continue;
+      for (const d of Object.values(decideRelational(cands, notes, "C4", { pitch: 5, brightness: 5 },
+                                                     { tone: 50, mode: 60, mapping: "relational" }, "fallback", rng))) {
+        const alts = d.alternatives!;
+        expect(alts.length).toBeGreaterThanOrEqual(Math.min(2, cands.length));
+        expect(alts.length).toBeLessThanOrEqual(ALTERNATIVES + 1);
+        expect(alts.map((a) => a.word)).toContain(d.word);
+        const top = alts.slice(0, ALTERNATIVES).map((a) => a.chance);
+        expect(top).toEqual([...top].sort((a, b) => b - a));
+        expect(alts.reduce((a, b) => a + b.chance, 0)).toBeLessThanOrEqual(1 + 1e-9);
+      }
+    }
   });
 });

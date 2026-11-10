@@ -9,6 +9,7 @@ interface KeyboardProps {
   sliders: Sliders;
   onSliderChange: (sliders: Sliders) => void;
   lastKey?: number | null;   // the key the next step is measured from; gets a small marker
+  latched?: string[];        // buttons held down by a mode (Memory while recording): shown pressed
 }
 
 // Play from the computer keyboard: the home row is the white keys from C4, the row above the black keys.
@@ -18,7 +19,13 @@ const COMPUTER_KEYS: Record<string, number> = {
 };
 // What each working control does, in plain words (the rest of the PT-1's buttons are decoration here)
 const BUTTON_HINT: Record<string, string> = {
-  clear: "Clear: start over", reset: "Reset: start over", del: "Delete: undo the last word", demo: "Demo: play a short phrase",
+  clear: "Clear: start the words over (keeps your recorded tune)", reset: "Reset: start over completely, recorded tune too",
+  del: "Delete: undo the last word", demo: "Demo: play a short phrase",
+  down: "Tempo down: slower demo", up: "Tempo up: faster demo",
+  select: "Select: swap the last word for the next likeliest one",
+  memory: "Memory: record a tune (press again to stop)",
+  onekey1: "One Key: play the next note of your recorded tune, with new words",
+  onekey2: "One Key: play the next note of your recorded tune, with new words",
 };
 const SLIDER_HINT: Record<keyof Sliders, string> = {
   mode: "Mode: how adventurous the words are (left safe, right surprising)",
@@ -32,7 +39,7 @@ const BUTTONS: [string, string, string][] = [
   ["memory", "memory btn", "Memory"], ["onekey1", "onekey-1 bigbtn", "One Key 1"], ["onekey2", "onekey-2 bigbtn", "One Key 2"],
 ];
 
-export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange, lastKey }: KeyboardProps) {
+export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange, lastKey, latched = [] }: KeyboardProps) {
   const [pressedKeys, setPressedKeys] = React.useState<Record<number, boolean>>({});
   const [pressedButtons, setPressedButtons] = React.useState<Record<string, boolean>>({});
 
@@ -104,7 +111,7 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
                   </div>
                 ))}
                 {BUTTONS.map(([id, cls, label]) => (
-                  <button type="button" key={id} className={`${cls} ${pressedButtons[id] ? "pressed" : ""}`}
+                  <button type="button" key={id} className={`${cls} ${pressedButtons[id] || latched.includes(id) ? "pressed" : ""}`}
                     onClick={() => handleButtonPress(id)} aria-label={BUTTON_HINT[id] ? label : `${label} (not used)`}
                     title={BUTTON_HINT[id]} aria-disabled={BUTTON_HINT[id] ? undefined : true} />
                 ))}

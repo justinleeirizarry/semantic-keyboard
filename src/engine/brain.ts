@@ -25,6 +25,20 @@ export interface Decision {
   key: number; note: string; word: string; targetPitch: number; score: number;
   source: "model" | "fallback" | "start"; step?: StepShape;
   echo?: EchoPlan & { match: number };
+  alternatives?: Alternative[];   // the key's likeliest words, most likely first (always includes the one played)
+}
+/** A word a key could have played, and its chance of being the one played. */
+export interface Alternative { word: string; chance: number; match?: number }
+export const ALTERNATIVES = 5;
+
+/** The likeliest few of a key's words, by their chance of being drawn, plus the drawn one if it isn't among them. */
+function alternatives(words: { word: string; match?: number }[], weights: number[], drawn: number): Alternative[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const order = weights.map((_, i) => i).sort((a, b) => weights[b] - weights[a]);
+  const top = order.slice(0, ALTERNATIVES);
+  if (!top.includes(drawn)) top.push(drawn);
+  return top.map((i) => ({ word: words[i].word, chance: weights[i] / sum,
+                           ...(words[i].match !== undefined ? { match: words[i].match } : {}) }));
 }
 export interface Step { chain: string[]; candidates: Candidate[]; decisions: Record<number, Decision>; source: Decision["source"] }
 
@@ -90,7 +104,8 @@ export function decide(cands: Candidate[], notes: Record<number, string>, settin
     const w = scores.map((s) => Math.exp((s - max) / temp));
     let r = rng() * w.reduce((a, b) => a + b, 0), i = 0;
     while (i < w.length - 1 && (r -= w[i]) > 0) i++;
-    out[Number(k)] = { key: Number(k), note, word: cands[i].word, targetPitch: t, score: scores[i], source };
+    out[Number(k)] = { key: Number(k), note, word: cands[i].word, targetPitch: t, score: scores[i], source,
+                       alternatives: alternatives(cands, w, i) };
   }
   return out;
 }
@@ -183,7 +198,8 @@ export function decideRelational(cands: Candidate[], notes: Record<number, strin
     let r = rng() * w.reduce((a, b) => a + b, 0), i = 0;
     while (i < w.length - 1 && (r -= w[i]) > 0) i++;
     out[Number(k)] = { key: Number(k), note, word: use[i].word, targetPitch: NaN, score: scores[i], source,
-                       step: { semitones, band }, ...(echo ? { echo: { ...echo, match: use[i].match ?? 0 } } : {}) };
+                       step: { semitones, band }, ...(echo ? { echo: { ...echo, match: use[i].match ?? 0 } } : {}),
+                       alternatives: alternatives(use, w, i) };
   }
   return out;
 }
