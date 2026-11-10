@@ -475,15 +475,9 @@
   display: none;
 }
 
-.button-label.arrow span {
-  display: grid;
-  place-items: center;
-  width: 7px;
-  height: 7px;
-  margin-bottom: 1px;
-  background: #3a3436;
-  color: #f4f2ea;
-  font-size: 0.3rem;
+.button-label.arrow svg {
+  display: block;
+  margin-bottom: 2px;
 }
 
 .clear-label { left: 350px; }

@@ -124,7 +124,15 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
               {/* printed names above the small buttons, as on the real PT-1 (Down / Up: arrows under the "tempo" label) */}
               <div className="button-labels" aria-hidden>
                 {BUTTON_PRINT.map(([id, text]) => (
-                  <span key={id} className={`button-label ${id}-label ${id === "down" || id === "up" ? "arrow" : ""}`}><span>{text}</span></span>
+                  <span key={id} className={`button-label ${id}-label ${id === "down" || id === "up" ? "arrow" : ""}`}>
+                    {id === "down" || id === "up" ? (
+                      // a white triangle in a dark square, drawn rather than typed so it sits dead centre
+                      <svg viewBox="0 0 10 10" width="9" height="9">
+                        <rect width="10" height="10" fill="#3a3436" />
+                        <polygon fill="#f4f2ea" points={id === "up" ? "5,2.2 8,7.4 2,7.4" : "2,2.6 8,2.6 5,7.8"} />
+                      </svg>
+                    ) : <span>{text}</span>}
+                  </span>
                 ))}
               </div>
             </div>
