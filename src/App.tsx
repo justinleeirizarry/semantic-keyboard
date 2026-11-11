@@ -494,7 +494,10 @@ export default function App() {
             <div className="min-w-0">
               {view === "list" ? (
                 // the history as a third view, in the chart's own space
-                <div className="mx-auto max-w-xl overflow-auto" style={{ height: chartH }}><PlayHistory history={history} /></div>
+                // px-5: room for the newest row's dot; the bottom fades so a longer list reads as scrolling, and pb-10 lets
+                // the last row scroll clear of the fade
+                <div className="mx-auto max-w-[38.5rem] overflow-auto px-5 pb-10 [mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]"
+                     style={{ height: chartH }}><PlayHistory history={history} /></div>
               ) : view === "map" && dims ? <WordMap points={contour} dims={dims} height={chartH} />
                 : <ContourChart points={contour} height={chartH} />}
             </div>
