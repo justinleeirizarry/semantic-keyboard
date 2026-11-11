@@ -79,7 +79,7 @@ export default function App() {
   const [history, setHistory] = useState<PlayedNote[]>([]);
   const [contour, setContour] = useState<MapPoint[]>([]);
   const [dims, setDims] = useState<string[] | null>(null);   // the named directions, when the bundle has them
-  const [view, setView] = useState<"line" | "map">("line");   // which chart shows: notes and words, or the word map
+  const [view, setView] = useState<"line" | "map" | "list">("line");   // which chart shows: notes and words, or the word map
   const [isScrolled, setIsScrolled] = useState(false);
   const [showHow, setShowHow] = useState(false);
   const keyboardBox = useRef<HTMLDivElement>(null);
@@ -400,6 +400,11 @@ export default function App() {
   // Fit the chart to the space left between its top edge and the keyboard, so nothing runs under the keyboard at any
   // window size. Measured with the page at rest (not while the sticky word bar is compacted by scrolling).
   const showChart = contour.length >= 2;
+  // the chart views, named by what each shows (the hover text says it in full)
+  const viewOptions: (readonly ["line" | "map" | "list", string, string])[] =
+    [["line", "Melody and tone", "Your melody (dashed) beside each word's tone, dark to bright"]];
+  if (dims) viewOptions.push(["map", "Meaning map", "Each word placed by meaning: calm to energetic, dark to bright"]);
+  viewOptions.push(["list", "History", "Every note and the word it played, newest first"]);
   useEffect(() => {
     if (!showChart) return;
     const fit = () => {
@@ -456,40 +461,43 @@ export default function App() {
           <TextToggle label="Key mapping" size="text-sm" value={mapping}
             options={[["relational", "Melody", MODE_TEXT.relational], ["absolute", "Pitch", MODE_TEXT.absolute]]}
             onChange={(m) => { if (m !== mapping) setModeJustChanged(true); setMapping(m); mappingRef.current = m; think(); }} />
-          <button type="button" aria-expanded={showHow} onClick={() => setShowHow((v) => !v)}
+          <button type="button" aria-expanded={showHow} aria-label="What? How it works" onClick={() => setShowHow((v) => !v)}
             className={`text-sm px-1.5 py-1 underline-offset-[6px] decoration-2 transition-colors duration-150
                         ${showHow ? "text-foreground font-medium underline decoration-accent" : "text-muted-foreground hover:text-foreground"}`}>
-            how it works
+            What?
           </button>
         </div>
       </header>
 
       {/* the stage: the word you just played is the one big thing on the page */}
       <div className={`sticky top-0 z-30 bg-background px-4 transition-[padding,border-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] border-b
-                       ${isScrolled ? "py-2 border-rule" : "pt-6 pb-2 sm:pt-10 border-transparent"}`}>
+                       ${isScrolled ? "py-2 border-rule" : "pt-5 pb-2 sm:pt-9 border-transparent"}`}>
         <WordDisplay current={current} compact={isScrolled} modeName={mapping === "relational" ? "Melody" : "Pitch"}
                      modeText={MODE_TEXT[mapping]} showMode={modeJustChanged}
                      choices={showChoices ? explain?.decision.alternatives : undefined}
-                     beside={showChart && dims ? (   // wide screens: the chart switch, just right of the word
-                       <TextToggle label="Chart" size="text-xs" value={view} onChange={setView}
-                         options={[["line", "Notes and words"], ["map", "Word map"]]} />
+                     beside={showChart && viewOptions.length > 1 ? (   // wide screens: the chart switch, just right of the word
+                       <TextToggle label="Chart" size="text-xs" value={view} onChange={setView} options={viewOptions} />
                      ) : undefined} />
       </div>
-      {showChart && dims && (
+      {showChart && viewOptions.length > 1 && (
         // two views of the same notes: the melody beside the words' tone, or the words on the map of directions
         // (narrow screens only: on wide ones the switch sits beside the word, above)
         <div className="w-full flex justify-center px-4 lg:hidden">
           <div className="w-full max-w-[820px] flex justify-end">
-            <TextToggle label="Chart" size="text-xs" value={view} onChange={setView}
-              options={[["line", "Notes and words"], ["map", "Word map"]]} />
+            <TextToggle label="Chart" size="text-xs" value={view} onChange={setView} options={viewOptions} />
           </div>
         </div>
       )}
       {showChart && (
-        <div ref={chartBox} className="w-full flex justify-center px-4">
+        <div ref={chartBox} className="w-full flex justify-center px-4 mt-2 sm:mt-3">
           <div className="w-full max-w-[820px]">
-            {view === "map" && dims ? <WordMap points={contour} dims={dims} height={chartH} />
-              : <ContourChart points={contour} height={chartH} />}
+            <div className="min-w-0">
+              {view === "list" ? (
+                // the history as a third view, in the chart's own space
+                <div className="mx-auto max-w-xl overflow-auto" style={{ height: chartH }}><PlayHistory history={history} /></div>
+              ) : view === "map" && dims ? <WordMap points={contour} dims={dims} height={chartH} />
+                : <ContourChart points={contour} height={chartH} />}
+            </div>
           </div>
         </div>
       )}
@@ -509,14 +517,6 @@ export default function App() {
           </div>
           <div className="flex-1"><HowItWorks x={explain} /></div>
         </aside>
-      )}
-      {history.length > 0 && (
-        <section className="w-full flex justify-center px-4 mt-8 md:mt-10" aria-label="History">
-          <div className="w-full max-w-xl flex flex-col items-start gap-3">
-            <h2 className="section-label">played so far</h2>
-            <PlayHistory history={history} />
-          </div>
-        </section>
       )}
       </main>
       <div ref={keyboardBox} className={`keyboard-container fixed bottom-0 left-0 right-0 bg-background z-40 py-1 md:py-2 lg:py-3

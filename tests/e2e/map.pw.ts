@@ -18,7 +18,7 @@ test("the word map shows repeated moves as matching arrows", async ({ page }) =>
   const echoes = await page.evaluate(() => window.__pt1!.chain.length);
   expect(echoes).toBe(12);
 
-  await page.getByRole("button", { name: "Word map", exact: true }).click();
+  await page.getByRole("button", { name: "Meaning map", exact: true }).click();
   const map = page.getByTestId("word-map");
   await expect(map).toBeVisible();
   await expect(map).toContainText("energetic");
@@ -29,10 +29,10 @@ test("the word map shows repeated moves as matching arrows", async ({ page }) =>
   await page.screenshot({ path: "tests/e2e/map.png" });
 
   // back to the melody chart
-  await page.getByRole("button", { name: "Notes and words", exact: true }).click();
+  await page.getByRole("button", { name: "Melody and tone", exact: true }).click();
   await expect(page.getByTestId("contour")).toBeVisible();
 
-  await page.getByRole("button", { name: "Word map", exact: true }).click();
+  await page.getByRole("button", { name: "Meaning map", exact: true }).click();
   await page.setViewportSize({ width: 393, height: 852 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: "tests/e2e/map-phone.png", fullPage: true });

@@ -31,6 +31,7 @@ test("the melody's shape shapes the word path", async ({ page }) => {
   await page.getByRole("button", { name: "White key 1", exact: true }).click();          // C4
   await page.waitForFunction(() => window.__pt1?.step?.seq === window.__pt1?.seq);
   await page.getByRole("button", { name: "White key 4", exact: true }).click();          // F4
+  await page.getByRole("button", { name: "History", exact: true }).click();              // the history is a chart view
   await expect(page.getByTestId("step-tag").first()).toHaveText("5 keys right · medium move");
 
   const white = (i: number) => `White key ${i}`;

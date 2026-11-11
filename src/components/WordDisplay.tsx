@@ -42,22 +42,32 @@ export default function WordDisplay({ current, compact = false, modeName, modeTe
 
   const chosen = current.choice !== undefined && choices?.[current.choice];
   const facts = [current.tag, chosen && `${ordinal(current.choice! + 1)} choice · ${pct(chosen.chance)}`,
-                 current.bySimilarity && "picked by closeness of meaning alone: you played before the model finished"].filter(Boolean);
+                 current.bySimilarity && "meaning only"].filter(Boolean);
+  // the small line under the word (above it in the compact sticky bar): which note, what the move did, or right
+  // after a switch, the new mode's rule. Under the word, so the word itself never moves when this line changes.
+  const caption = (
+    <p className="flex min-h-5 max-w-[60ch] flex-wrap items-baseline justify-center gap-x-2 text-sm text-muted-foreground text-balance">
+      {showMode && !compact ? (
+        <>
+          <span className="font-semibold text-foreground">Now in {modeName}.</span>
+          <span data-testid="mapping">{modeText}</span>
+        </>
+      ) : (
+        <>
+          <span className="font-semibold text-foreground tabular-nums">{current.note}</span>
+          {facts.length > 0 && (
+            <span title={current.bySimilarity
+              ? "meaning only: you played before the model had finished, so this word was picked by closeness of meaning alone" : undefined}>
+              {facts.join(" · ")}
+            </span>
+          )}
+        </>
+      )}
+    </p>
+  );
   return (
     <div className="flex flex-col items-center gap-1 text-center min-w-0">
-      <p className="flex min-h-5 max-w-[60ch] flex-wrap items-baseline justify-center gap-x-2 text-sm text-muted-foreground text-balance">
-        {showMode && !compact ? (
-          <>
-            <span className="font-semibold text-foreground">Now in {modeName}.</span>
-            <span data-testid="mapping">{modeText}</span>
-          </>
-        ) : (
-          <>
-            <span className="font-semibold text-foreground tabular-nums">{current.note}</span>
-            {facts.length > 0 && <span>{facts.join(" · ")}</span>}
-          </>
-        )}
-      </p>
+      {compact && caption}
       {/* truncate clips to the line box, and the tight leading leaves no room for g/j/p/q/y: pad the box down, then
           take the space back so the layout doesn't move */}
       {/* wide screens with something beside the word: three columns (empty | word | beside), baseline-aligned, so the
@@ -71,6 +81,7 @@ export default function WordDisplay({ current, compact = false, modeName, modeTe
           </div>
         )}
       </div>
+      {!compact && <div className="mt-1">{caption}</div>}
       {choices && !compact && (
         // Select steps through these: the key's likeliest words and how likely each was to play
         <ol className="flex max-w-[70ch] flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground" data-testid="choices"
