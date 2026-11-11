@@ -23,10 +23,6 @@
   --ready: #2f6b4f;             /* green */
   --loading: #c85a24;           /* burnt orange, 3.3:1 */
   --current: #c85a24;           /* the word / key just played (marks only, never small text) */
-  --motif-1: #2f6b4f;           /* green */
-  --motif-2: #c85a24;           /* orange */
-  --motif-3: #1c1b1a;           /* ink */
-  --motif-4: #8e3b17;           /* rust */
 }
 
 @theme inline {

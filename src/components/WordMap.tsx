@@ -13,7 +13,10 @@ export interface MapPoint extends ContourPoint {
 const WIDE = { W: 820, SHOWN: 12 }, NARROW = { W: 420, SHOWN: 8 };
 const H_DEFAULT = 220, PAD_X = 78, PAD_TOP = 30, PAD_BOTTOM = 30;
 const RANGE = 1.6;   // positions are in rating standard deviations; 90% of words sit within +-1.3 (fixed for everyone)
-const MOTIF_COLOURS = ["var(--motif-1)", "var(--motif-2)", "var(--motif-3)", "var(--motif-4)"];
+// repeated moves: two colours x two line styles, so orange only ever means "the word just played", and the four
+// stay apart for colour-blind players too
+const MOTIF_STYLES = [{ c: "var(--accent)", dash: undefined }, { c: "var(--foreground)", dash: undefined },
+                      { c: "var(--accent)", dash: "7 5" }, { c: "var(--foreground)", dash: "7 5" }];
 const AXES = { x: { dim: "arousal", lo: "calm", hi: "energetic" }, y: { dim: "brightness", lo: "dark", hi: "bright" } };
 
 function useNarrow() {
@@ -53,10 +56,10 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
   const last = shown[shown.length - 1].i;
   const age = (i: number) => (last - i) / Math.max(1, SHOWN - 1);   // 0 = newest, 1 = oldest shown
 
-  // each remembered step gets a colour (in order of first echo, so the first is always blue); its echoes share it
+  // each remembered step gets a line style (in order of first echo, so the first is always solid green); its echoes share it
   const remembered = [...new Set(points.filter((p) => p.echoOf !== undefined).map((p) => p.echoOf!))];
-  const colour = (step: number) => MOTIF_COLOURS[remembered.indexOf(step) % MOTIF_COLOURS.length];
-  const segColour = new Map<number, string>();   // step i -> i+1 drawn in a motif colour (originals and echoes)
+  const colour = (step: number) => remembered.indexOf(step) % MOTIF_STYLES.length;   // index into MOTIF_STYLES
+  const segColour = new Map<number, number>();   // step i -> i+1 drawn in a motif colour (originals and echoes)
   for (const { p, i } of shown) {
     if (p.echoOf === undefined) continue;
     segColour.set(i - 1, colour(p.echoOf));
@@ -70,19 +73,35 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
   };
 
   // labels: the newest word first, then the echoes, then the rest newest first; each above its dot, else below,
-  // else not at all, so no two labels overlap
+  // right or left, clear of every other label, every dot and the axis names; else none (hover shows the word)
   const order = [...shown].sort((a, b) => Number(b.i === last) - Number(a.i === last)
     || Number(b.p.echoOf !== undefined) - Number(a.p.echoOf !== undefined) || b.i - a.i);
   const midY = (PAD_TOP + H - PAD_BOTTOM) / 2;
   const boxes: { x: number; y: number; w: number }[] = [   // the axis names, so words don't land on them
     { x: W / 2, y: PAD_TOP - 14, w: AXES.y.hi.length * 6 + 8 }, { x: W / 2, y: H - PAD_BOTTOM + 18, w: AXES.y.lo.length * 6 + 8 },
   ];
-  const labels = new Map<number, number>();
+  type Label = { x: number; y: number; anchor: "middle" | "start" | "end" };
+  const labels = new Map<number, Label>();
+  // every dot is an obstacle, the newest one a little bigger
+  const dots = shown.map(({ i }) => ({ ...at.get(i)!, r: i === last ? 8 : 5 }));
+  const taken: { l: number; r: number; t: number; b: number }[] = boxes.map((b) => ({ l: b.x - b.w / 2, r: b.x + b.w / 2, t: b.y - 11, b: b.y + 3 }));
+  // the side axis names too ("calm" left of the plot, "energetic" right of it)
+  const sideW = (t: string) => t.length * 6.2 + 6;
+  taken.push({ l: PAD_X - 12 - sideW(AXES.x.lo), r: PAD_X - 8, t: midY - 8, b: midY + 7 },
+             { l: W - PAD_X + 8, r: W - PAD_X + 12 + sideW(AXES.x.hi), t: midY - 8, b: midY + 7 });
   for (const { p, i } of order) {
-    const c = at.get(i)!, w = p.word.length * (i === last ? 7.8 : 6.6) + 6;
-    for (const y of [c.y - 10, c.y + 18]) {
-      if (boxes.some((b) => Math.abs(b.x - c.x) < (b.w + w) / 2 && Math.abs(b.y - y) < 15)) continue;
-      boxes.push({ x: c.x, y, w }); labels.set(i, y); break;
+    const c = at.get(i)!, fs = i === last ? 14 : 12, w = p.word.length * fs * 0.58 + 4, asc = fs * 0.75;
+    const spots: Label[] = [
+      { x: c.x, y: c.y - 10, anchor: "middle" }, { x: c.x, y: c.y + 8 + asc, anchor: "middle" },
+      { x: c.x + 10, y: c.y + asc / 2 - 1, anchor: "start" }, { x: c.x - 10, y: c.y + asc / 2 - 1, anchor: "end" },
+    ];
+    for (const sp of spots) {
+      const l = sp.anchor === "middle" ? sp.x - w / 2 : sp.anchor === "start" ? sp.x : sp.x - w;
+      const bx = { l: l - 2, r: l + w + 2, t: sp.y - asc - 2, b: sp.y + 3 };
+      const hits = (o: typeof bx) => o.l < bx.r && bx.l < o.r && o.t < bx.b && bx.t < o.b;
+      if (bx.l < 0 || bx.r > W || bx.t < 0 || bx.b > H) continue;
+      if (taken.some(hits) || dots.some((d) => hits({ l: d.x - d.r, r: d.x + d.r, t: d.y - d.r, b: d.y + d.r }))) continue;
+      taken.push(bx); labels.set(i, sp); break;
     }
   }
   const h = hover !== null && at.has(hover) ? at.get(hover)!.p : null;
@@ -102,8 +121,8 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
           </span>
           {echoes && (
             <span className="inline-flex items-center gap-1.5">
-              <svg width="22" height="6" aria-hidden><line x1="1" x2="21" y1="3" y2="3" stroke="var(--motif-1)" strokeWidth="2.5" strokeLinecap="round" /></svg>
-              same colour = the same move, repeated
+              <svg width="22" height="6" aria-hidden><line x1="1" x2="21" y1="3" y2="3" stroke={MOTIF_STYLES[0].c} strokeWidth="2.5" strokeLinecap="round" /></svg>
+              same line = the same move, repeated
             </span>
           )}
         </>)}
@@ -113,7 +132,7 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
              role="img" onMouseLeave={() => setHover(null)}
              aria-label={`Your words on a map from dark to bright and calm to energetic: ${shown.map(({ p }) => `${p.word} (${describe(p)})`).join(", ")}`}>
           <defs>
-            {["var(--faint)", ...MOTIF_COLOURS].map((c, k) => (
+            {["var(--faint)", ...MOTIF_STYLES.map((m) => m.c)].map((c, k) => (
               <marker key={k} id={`wm-arrow-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M0,1 L9,5 L0,9 z" fill={c} />
               </marker>
@@ -134,11 +153,11 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
             return <line key={`s${i}`} {...seg(a, b, 6)} stroke="var(--faint)" strokeWidth={1.25} strokeLinecap="round"
                          opacity={0.85 - 0.6 * age(i)} markerEnd="url(#wm-arrow-0)" />;
           })}
-          {[...segColour].map(([i, c]) => {
+          {[...segColour].map(([i, k]) => {
             const a = at.get(i), b = at.get(i + 1);
             if (!a || !b) return null;
-            return <line key={`m${i}`} {...seg(a, b, 7)} stroke={c} strokeWidth={2.5} strokeLinecap="round"
-                         markerEnd={`url(#wm-arrow-${MOTIF_COLOURS.indexOf(c) + 1})`} data-testid="motif-step" />;
+            return <line key={`m${i}`} {...seg(a, b, 7)} stroke={MOTIF_STYLES[k].c} strokeDasharray={MOTIF_STYLES[k].dash}
+                         strokeWidth={2.5} strokeLinecap="round" markerEnd={`url(#wm-arrow-${k + 1})`} data-testid="motif-step" />;
           })}
 
           {shown.map(({ p, i }) => {
@@ -148,9 +167,10 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
                 <circle cx={c.x} cy={c.y} r={isLast || isHover ? 5.5 : 3.5} fill={isLast ? "var(--current)" : "var(--foreground)"}
                         opacity={isLast || isHover ? 1 : 1 - 0.55 * age(i)} stroke="var(--background)" strokeWidth={2} />
                 {labels.has(i) && (
-                  <text x={c.x} y={labels.get(i)} textAnchor="middle" fontSize={isLast ? 14 : 12} fontWeight={isLast || isHover ? 700 : 500}
+                  <text x={labels.get(i)!.x} y={labels.get(i)!.y} textAnchor={labels.get(i)!.anchor} fontSize={isLast ? 14 : 12} fontWeight={isLast || isHover ? 700 : 500}
+                        stroke="var(--background)" strokeWidth={4} strokeLinejoin="round" paintOrder="stroke"
                         fill={hover === null || isHover ? "var(--foreground)" : "var(--muted-foreground)"}
-                        opacity={isLast || isHover ? 1 : 1 - 0.45 * age(i)}>{p.word}</text>
+                        fillOpacity={isLast || isHover ? 1 : 1 - 0.45 * age(i)}>{p.word}</text>
                 )}
               </g>
             );
