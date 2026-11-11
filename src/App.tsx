@@ -45,6 +45,28 @@ declare global {
 
 const debug = () => (window.__pt1 ??= { chain: [], seq: 0, decisions: {}, status: { lexicon: false, model: false } });
 
+/** A choice between a few options, set as words: the chosen one in ink with a green underline, the rest muted. */
+function TextToggle<T extends string>({ label, value, options, onChange, size }: {
+  label: string; value: T; size: string;
+  options: readonly (readonly [T, string] | readonly [T, string, string])[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className={`inline-flex items-center ${size}`} role="group" aria-label={label}>
+      {options.map(([v, text, title], i) => (
+        <span key={v} className="inline-flex items-center">
+          {i > 0 && <span aria-hidden className="px-0.5 text-faint">·</span>}
+          <button type="button" aria-pressed={value === v} title={title} onClick={() => onChange(v)}
+            className={`px-1.5 py-1 underline-offset-[6px] decoration-2 transition-colors duration-150
+                        ${value === v ? "text-foreground font-medium underline decoration-accent" : "text-muted-foreground hover:text-foreground"}`}>
+            {text}
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export default function App() {
   const worker = useRef<Worker | null>(null);
   const seq = useRef(0);
@@ -406,31 +428,39 @@ export default function App() {
     <div className="min-h-screen bg-background font-satoshi" style={{ paddingBottom: "calc(var(--kb-h, 300px) + 1rem)" }}>
       <main ref={mainBox} className={`transition-[padding] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${showHow ? "lg:pr-[28rem]" : ""}`}>
       {/* top bar: the name, set small like the PT-1's own printed logo, and the controls */}
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 sm:px-6 pt-4 sm:pt-5">
-        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">Semantic Keyboard</h1>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className={`size-2 rounded-full ${status.error ? "bg-red-600" : status.model ? "bg-ready" : "bg-loading animate-pulse"}`} />
-            <span data-testid="status">{statusText}</span>
-            {(recording || notice) && (
-              <span data-testid="notice" className="text-foreground">· {recording ? `recording · ${tuneLen} note${tuneLen === 1 ? "" : "s"}` : notice}</span>
-            )}
-            {status.error && (
-              <button type="button" className={`ml-1 underline underline-offset-2 text-foreground ${press}`}
-                onClick={() => window.location.reload()}>Reload to try again</button>
-            )}
+      <header className="relative z-40 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 sm:px-6 pt-4 sm:pt-5">
+        <div className="flex items-center gap-2.5">
+          {/* model status: the light's colour says it; hover or focus it for the words (screen readers always get them) */}
+          <span tabIndex={0} className="group relative -m-1.5 p-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <span aria-hidden className={`block size-2.5 rounded-full ${status.error ? "bg-red-600" : status.model ? "bg-ready" : "bg-loading animate-pulse"}`} />
+            <span data-testid="status" role="status" className="sr-only">{statusText}</span>
+            <span aria-hidden className="pointer-events-none absolute left-0 top-full mt-1.5 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-xs text-background opacity-0 translate-y-[-2px] transition-[opacity,transform] duration-150 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0 z-10">
+              {statusText}
+            </span>
           </span>
-          <div className="inline-flex rounded-full border border-rule bg-background p-0.5 text-sm" role="group" aria-label="Key mapping">
-            {(["relational", "absolute"] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={mapping === m} title={MODE_TEXT[m]}
-                className={`rounded-full px-4 py-1 ${press} ${mapping === m ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
-                onClick={() => { if (m !== mapping) setModeJustChanged(true); setMapping(m); mappingRef.current = m; think(); }}>
-                {m === "relational" ? "Melody" : "Pitch"}
-              </button>
-            ))}
-          </div>
-          <button type="button" className={`pt-label cursor-pointer ${press} hover:bg-foreground hover:text-background hover:border-foreground ${showHow ? "!bg-foreground !text-background !border-foreground" : ""}`}
-            onClick={() => setShowHow((v) => !v)} aria-expanded={showHow}>how it works</button>
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">Semantic Keyboard</h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          {(recording || notice || status.error) && (
+            <span className="inline-flex items-center gap-1.5">
+              {status.error && <span className="text-foreground">{statusText}</span>}
+              {(recording || notice) && (
+                <span data-testid="notice" className="text-foreground">{recording ? `recording · ${tuneLen} note${tuneLen === 1 ? "" : "s"}` : notice}</span>
+              )}
+              {status.error && (
+                <button type="button" className={`ml-1 underline underline-offset-2 text-foreground ${press}`}
+                  onClick={() => window.location.reload()}>Reload to try again</button>
+              )}
+            </span>
+          )}
+          <TextToggle label="Key mapping" size="text-sm" value={mapping}
+            options={[["relational", "Melody", MODE_TEXT.relational], ["absolute", "Pitch", MODE_TEXT.absolute]]}
+            onChange={(m) => { if (m !== mapping) setModeJustChanged(true); setMapping(m); mappingRef.current = m; think(); }} />
+          <button type="button" aria-expanded={showHow} onClick={() => setShowHow((v) => !v)}
+            className={`text-sm px-1.5 py-1 underline-offset-[6px] decoration-2 transition-colors duration-150
+                        ${showHow ? "text-foreground font-medium underline decoration-accent" : "text-muted-foreground hover:text-foreground"}`}>
+            how it works
+          </button>
         </div>
       </header>
 
@@ -439,19 +469,19 @@ export default function App() {
                        ${isScrolled ? "py-2 border-rule" : "pt-6 pb-2 sm:pt-10 border-transparent"}`}>
         <WordDisplay current={current} compact={isScrolled} modeName={mapping === "relational" ? "Melody" : "Pitch"}
                      modeText={MODE_TEXT[mapping]} showMode={modeJustChanged}
-                     choices={showChoices ? explain?.decision.alternatives : undefined} />
+                     choices={showChoices ? explain?.decision.alternatives : undefined}
+                     beside={showChart && dims ? (   // wide screens: the chart switch, just right of the word
+                       <TextToggle label="Chart" size="text-xs" value={view} onChange={setView}
+                         options={[["line", "Notes and words"], ["map", "Word map"]]} />
+                     ) : undefined} />
       </div>
       {showChart && dims && (
         // two views of the same notes: the melody beside the words' tone, or the words on the map of directions
-        <div className="w-full flex justify-center px-4">
+        // (narrow screens only: on wide ones the switch sits beside the word, above)
+        <div className="w-full flex justify-center px-4 lg:hidden">
           <div className="w-full max-w-[820px] flex justify-end">
-            <div className="inline-flex rounded-full border border-rule bg-background p-0.5 text-xs" role="group" aria-label="Chart">
-              {([["line", "Notes and words"], ["map", "Word map"]] as const).map(([v, label]) => (
-                <button key={v} type="button" aria-pressed={view === v}
-                  className={`rounded-full px-3 py-0.5 ${press} ${view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
-                  onClick={() => setView(v)}>{label}</button>
-              ))}
-            </div>
+            <TextToggle label="Chart" size="text-xs" value={view} onChange={setView}
+              options={[["line", "Notes and words"], ["map", "Word map"]]} />
           </div>
         </div>
       )}
@@ -471,7 +501,7 @@ export default function App() {
                           lg:flex lg:flex-col lg:bg-background lg:p-6 lg:shadow-[0_8px_24px_-8px_rgb(31_30_36/0.18)]
                           animate-in fade-in-0 lg:slide-in-from-right-2 duration-200" aria-label="How it works">
           <div className="mb-5 flex shrink-0 items-center justify-between">
-            <h2 className="pt-label">how it works</h2>
+            <h2 className="section-label">how it works</h2>
             <button type="button" className={`-mr-2 grid size-8 place-items-center rounded-md text-muted-foreground hover:text-foreground hover:bg-rule/60 ${press}`}
               onClick={() => setShowHow(false)} aria-label="Close panel">
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
@@ -483,7 +513,7 @@ export default function App() {
       {history.length > 0 && (
         <section className="w-full flex justify-center px-4 mt-8 md:mt-10" aria-label="History">
           <div className="w-full max-w-xl flex flex-col items-start gap-3">
-            <h2 className="pt-label">played so far</h2>
+            <h2 className="section-label">played so far</h2>
             <PlayHistory history={history} />
           </div>
         </section>

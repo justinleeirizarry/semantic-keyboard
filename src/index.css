@@ -13,19 +13,20 @@
    ready/loading = its mint "demo" and orange "reset" buttons. */
 :root {
   color-scheme: light;
-  --background: #fafaf6;        /* a step off the PT-1's cream body, so the keyboard still reads as an object */
-  --foreground: #1f1e24;        /* key charcoal */
-  --muted-foreground: #6b655f;  /* label ink, lifted */
-  --faint: #958d84;             /* de-emphasised marks only (3.1:1, never small text) */
-  --rule: #e4e0d7;              /* hairlines, borders */
-  --accent: #4a68c0;            /* the "clear" button blue, deepened to hold a 2px line */
-  --ready: #5fbfa6;             /* "demo" mint */
-  --loading: #e3a04a;           /* "reset" orange */
-  /* repeated motifs on the word map: the PT-1's button colours, deepened to hold a 2px line on the cream (>= 3:1) */
-  --motif-1: #4a68c0;           /* blue */
-  --motif-2: #b9651f;           /* orange */
-  --motif-3: #2b826b;           /* mint */
-  --motif-4: #b4473b;           /* red */
+  /* TRIAL (branch palette-green-orange): cream / forest green / burnt orange / ink. Contrast on the cream noted. */
+  --background: #e9e1cf;        /* warm cream */
+  --foreground: #1c1b1a;        /* ink, 13.2:1 */
+  --muted-foreground: #5f584f;  /* 5.4:1 */
+  --faint: #857c6f;             /* de-emphasised marks only (3.2:1, never small text) */
+  --rule: #d3c8b1;              /* hairlines, borders */
+  --accent: #2f6b4f;            /* forest green, 4.8:1 */
+  --ready: #2f6b4f;             /* green */
+  --loading: #c85a24;           /* burnt orange, 3.3:1 */
+  --current: #c85a24;           /* the word / key just played (marks only, never small text) */
+  --motif-1: #2f6b4f;           /* green */
+  --motif-2: #c85a24;           /* orange */
+  --motif-3: #1c1b1a;           /* ink */
+  --motif-4: #8e3b17;           /* rust */
 }
 
 @theme inline {
@@ -47,15 +48,10 @@ body {
   font-family: var(--font-satoshi);
 }
 
-/* Section labels in the style of the PT-1's printed control labels ("mode", "volume", "tone"):
-   small lowercase words in a thin outlined box. */
-.pt-label {
-  display: inline-block;
-  border: 1px solid var(--muted-foreground);
-  border-radius: 2px;
-  padding: 0 0.5em;
-  font-size: 0.6875rem;
-  line-height: 1.5;
+/* Section headings: small lowercase words, no box, so only things you can press look pressable. */
+.section-label {
+  font-size: 0.75rem;
+  font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: lowercase;
   color: var(--muted-foreground);
@@ -79,7 +75,7 @@ body {
   height: 7px;
   margin-left: -3.5px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--current);
   box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7);
   pointer-events: none;
 }

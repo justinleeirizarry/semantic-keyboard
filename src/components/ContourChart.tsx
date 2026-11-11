@@ -91,9 +91,14 @@ export default function ContourChart({ points, height }: { points: ContourPoint[
           {/* your words: the story */}
           <polyline points={line((p) => wordY(p.tone))} fill="none" stroke="var(--accent)" strokeWidth={2}
                     strokeLinejoin="round" strokeLinecap="round" />
+          {/* the move into the word just played, in the "now" colour */}
+          {last > 0 && (
+            <line x1={x(last - 1)} y1={wordY(pts[last - 1].tone)} x2={x(last)} y2={wordY(pts[last].tone)}
+                  stroke="var(--current)" strokeWidth={2.5} strokeLinecap="round" />
+          )}
           {pts.map((p, i) => (
             <g key={`w${i}`}>
-              <circle cx={x(i)} cy={wordY(p.tone)} r={i === last || h === i ? 5.5 : 4} fill="var(--accent)"
+              <circle cx={x(i)} cy={wordY(p.tone)} r={i === last || h === i ? 5.5 : 4} fill={i === last ? "var(--current)" : "var(--accent)"}
                       stroke="var(--background)" strokeWidth={2} />
               <text x={x(i)} y={wordY(p.tone) + (labelAbove(i) ? -11 : 19)} textAnchor="middle"
                     fontSize={i === last ? 14 : 12} fontWeight={i === last || h === i ? 700 : 500}

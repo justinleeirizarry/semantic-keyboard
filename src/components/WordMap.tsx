@@ -145,7 +145,7 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
             const c = at.get(i)!, isLast = i === last, isHover = hover === i;
             return (
               <g key={`w${i}`}>
-                <circle cx={c.x} cy={c.y} r={isLast || isHover ? 5.5 : 3.5} fill={isLast ? "var(--accent)" : "var(--foreground)"}
+                <circle cx={c.x} cy={c.y} r={isLast || isHover ? 5.5 : 3.5} fill={isLast ? "var(--current)" : "var(--foreground)"}
                         opacity={isLast || isHover ? 1 : 1 - 0.55 * age(i)} stroke="var(--background)" strokeWidth={2} />
                 {labels.has(i) && (
                   <text x={c.x} y={labels.get(i)} textAnchor="middle" fontSize={isLast ? 14 : 12} fontWeight={isLast || isHover ? 700 : 500}

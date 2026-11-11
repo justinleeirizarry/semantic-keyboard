@@ -1,6 +1,7 @@
 // The stage: the word you just played, as the one big thing on the page, with a small line above it saying which
 // note it was and what your move did. The current mode's rule only shows when it's needed: before the first note,
 // and in the small line right after you switch between Melody and Pitch (until the next note).
+import type { ReactNode } from "react";
 import type { PlayedNote } from "../App";
 import type { Alternative } from "../engine/brain";
 
@@ -21,9 +22,10 @@ interface Props {
   modeText: string;    // that mode's rule, in plain words
   showMode: boolean;   // the mode was just switched
   choices?: Alternative[];   // after Select: the key's likeliest words, to show which one is playing
+  beside?: ReactNode;        // shown just right of the word, on its baseline (wide screens, not when compact)
 }
 
-export default function WordDisplay({ current, compact = false, modeName, modeText, showMode, choices }: Props) {
+export default function WordDisplay({ current, compact = false, modeName, modeText, showMode, choices, beside }: Props) {
   const size = compact ? COMPACT : WORD;
 
   if (!current)
@@ -56,7 +58,19 @@ export default function WordDisplay({ current, compact = false, modeName, modeTe
           </>
         )}
       </p>
-      <div className={`${size} max-w-full truncate text-foreground`} data-testid="word">{current.word}</div>
+      {/* truncate clips to the line box, and the tight leading leaves no room for g/j/p/q/y: pad the box down, then
+          take the space back so the layout doesn't move */}
+      {/* wide screens with something beside the word: three columns (empty | word | beside), baseline-aligned, so the
+          word stays centred and the extra sits on the word's baseline just right of it */}
+      <div className={`${size} max-w-full ${beside && !compact ? "lg:grid lg:w-full lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-baseline" : ""}`}>
+        {beside && !compact && <span className="hidden lg:block" aria-hidden />}
+        <div className="truncate pb-[0.14em] -mb-[0.14em] text-foreground" data-testid="word">{current.word}</div>
+        {beside && !compact && (
+          <div className="hidden lg:block justify-self-start pl-[0.25em] whitespace-nowrap text-left font-normal tracking-normal leading-normal">
+            {beside}
+          </div>
+        )}
+      </div>
       {choices && !compact && (
         // Select steps through these: the key's likeliest words and how likely each was to play
         <ol className="flex max-w-[70ch] flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground" data-testid="choices"
