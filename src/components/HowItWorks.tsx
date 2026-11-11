@@ -69,7 +69,8 @@ function Story({ x }: { x: Explanation }) {
           You repeated a <b className="font-semibold">{echo.length + 1}-note pattern</b> from earlier in your tune.
         </p>
         <p className="text-sm leading-relaxed text-muted-foreground text-pretty" data-testid="echo">
-          Back then, <b className="font-semibold text-foreground">"{echo.from[0]}"</b> went to <b className="font-semibold text-foreground">"{echo.from[1]}"</b>
+          {/* the earlier move it repeats, in green: the same "repeats X → Y" the caption shows */}
+          Back then, <b className="font-semibold text-accent">"{echo.from[0]}"</b> went to <b className="font-semibold text-accent">"{echo.from[1]}"</b>
           {echo.towards.length > 0 && <>: {andList(echo.towards)}</>}. So it made {matchWords(echo.match)} from <b className="font-semibold text-foreground">"{lastWord}"</b>.
         </p>
       </section>
@@ -121,13 +122,16 @@ function Picks({ x, best }: { x: Explanation; best: Row[] }) {
             <li key={r.c.word} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-baseline gap-x-2 border-b border-rule py-1.5 last:border-b-0">
               <span className="text-xs tabular-nums text-muted-foreground">{best.indexOf(r) + 1}</span>
               <span className={`truncate text-[15px] ${isPlayed ? "font-semibold text-foreground" : "text-foreground"}`}>
+                {/* the word that played: an orange dot before it, as in History and the numbers table (a blank one keeps
+                    the other words aligned); "played" is there for screen readers */}
+                <span aria-hidden className={`mr-1.5 inline-block size-1.5 rounded-full align-middle ${isPlayed ? "bg-(--current)" : ""}`} />
                 <span data-testid={isPlayed ? "played-pick" : undefined}>{r.c.word}</span>
-                {isPlayed && <span className="ml-2 align-middle rounded-full bg-accent/10 px-1.5 py-px text-[11px] font-medium text-accent">played</span>}
+                {isPlayed && <span className="sr-only"> (played)</span>}
               </span>
               {byModel && r.share !== null ? (
                 <span className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
                   <span className="h-1 w-12 overflow-hidden rounded-full bg-rule">
-                    <span className={`block h-full rounded-full ${isPlayed ? "bg-accent" : "bg-faint"}`} style={{ width: `${Math.max(6, (r.share / maxShare) * 100)}%` }} />
+                    <span className={`block h-full rounded-full ${isPlayed ? "bg-(--current)" : "bg-faint"}`} style={{ width: `${Math.max(6, (r.share / maxShare) * 100)}%` }} />
                   </span>
                   <span className="w-8 text-right">{Math.round(r.share * 100)}%</span>
                 </span>
@@ -192,13 +196,14 @@ function Rings({ x, rows }: { x: Explanation; rows: Row[] }) {
       <text x={C} y={S - 44} textAnchor="middle" fontSize="10" fill="var(--muted-foreground)">darker</text>
       {dots.map((d) => (
         <circle key={d.r.c.word} cx={d.cx} cy={d.cy} r={d.chosen ? 6 : 2.5 + (d.r.share ?? 0) * 12} opacity={d.faded ? 0.2 : 1}
-                fill={d.chosen ? "var(--accent)" : "var(--faint)"} stroke="var(--background)" strokeWidth={d.chosen ? 2 : 0} />
+                fill={d.chosen ? "var(--current)" : "var(--faint)"} stroke="var(--background)" strokeWidth={d.chosen ? 2 : 0} />
       ))}
       {dots.filter((d) => labels.has(d.r.c.word)).map((d) => (
         <text key={`l-${d.r.c.word}`} x={d.cx} y={labels.get(d.r.c.word)} textAnchor="middle" fontSize={d.chosen ? 13 : 11}
               fontWeight={d.chosen ? 700 : 400} fill={d.chosen ? "var(--foreground)" : "var(--muted-foreground)"}>{d.r.c.word}</text>
       ))}
-      <circle cx={C} cy={CY} r={4} fill="var(--foreground)" />
+      {/* the previous word, the last step of your tune: green, as on the line chart */}
+      <circle cx={C} cy={CY} r={4} fill="var(--accent)" />
       <text x={C} y={CY + 16} textAnchor="middle" fontSize="12" fontWeight={600} fill="var(--foreground)">{x.chain.at(-1)}</text>
     </svg>
   );
@@ -243,8 +248,12 @@ function Numbers({ x, rows }: { x: Explanation; rows: Row[] }) {
           </thead>
           <tbody>
             {shown.map(({ c, total, share }) => (
-              <tr key={c.word} className={`border-b border-rule/60 last:border-b-0 ${c.word === x.decision.word ? "font-semibold text-accent" : ""}`}>
-                <td className="py-1">{c.word}</td>
+              <tr key={c.word} className={`border-b border-rule/60 last:border-b-0 ${c.word === x.decision.word ? "font-semibold" : ""}`}>
+                <td className="py-1">
+                  {/* the word that played: an orange dot, as everywhere else (a blank one keeps the other words aligned) */}
+                  <span aria-hidden className={`mr-1.5 inline-block size-1.5 rounded-full align-middle ${c.word === x.decision.word ? "bg-(--current)" : ""}`} />
+                  {c.word}
+                </td>
                 <td className="py-1">{share !== null ? `${(share * 100).toFixed(0)}%` : <span className="text-muted-foreground">alike {c.sim.toFixed(2)}</span>}</td>
                 <td className="py-1">{echo ? `${Math.round((c.match ?? 0) * 100)}%` : step ? `${moveOf(c) > 0 ? "+" : ""}${moveOf(c)}` : c.pitch}</td>
                 <td className="py-1 text-right">{total.toFixed(1)}</td>

@@ -58,7 +58,10 @@ export default function WordDisplay({ current, compact = false, modeName, modeTe
           {facts.length > 0 && (
             <span title={current.bySimilarity
               ? "meaning only: you played before the model had finished, so this word was picked by closeness of meaning alone" : undefined}>
-              {facts.join(" · ")}
+              {/* a repeated move ("repeats X → Y") in green, as in History and on the meaning map */}
+              {facts.flatMap((f) => String(f).split(" · ")).map((part, k) => (
+                <span key={k}>{k > 0 && " · "}<span className={part.startsWith("repeats") ? "text-accent font-medium" : undefined}>{part}</span></span>
+              ))}
             </span>
           )}
         </>

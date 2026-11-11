@@ -21,7 +21,7 @@
   --rule: #d3c8b1;              /* hairlines, borders */
   --accent: #2f6b4f;            /* forest green, 4.8:1 */
   --ready: #2f6b4f;             /* green */
-  --loading: #c85a24;           /* burnt orange, 3.3:1 */
+  --loading: #857c6f;           /* grey, pulsing: orange is kept for "just played" */
   --current: #c85a24;           /* the word / key just played (marks only, never small text) */
 }
 
