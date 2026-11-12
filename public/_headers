@@ -1,4 +1,4 @@
-# Cloudflare Pages: cross-origin isolation, so the model can run on several threads
+# Cloudflare (Workers static assets): cross-origin isolation, so the model can run on several threads
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp

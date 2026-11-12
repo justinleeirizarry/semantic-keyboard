@@ -30,3 +30,13 @@ public/model/
 test-results/
 playwright-report/
 tests/e2e/*.png
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+
+# cf build output
+.cloudflare
