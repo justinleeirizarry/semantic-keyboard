@@ -193,7 +193,8 @@ function Rings({ x, rows }: { x: Explanation; rows: Row[] }) {
              cy: Math.max(26, Math.min(S - 62, CY - rr * Math.sin(phi))) };
   });
   // Label the played word, then the best few, each around its dot (above, below, right or left) clear of every
-  // other label, every dot, the centre word and the ring names; one that finds no room is left unlabelled.
+  // other label, every dot, the centre word and the ring names; one that finds no room is left unlabelled, except
+  // the played word and the top pick (order[0..1]: the played word first, then the best by score), which always get one.
   const prev = x.chain.at(-1) ?? "";
   const taken: Box[] = [{ l: C - textWidth(prev, 12) / 2, r: C + textWidth(prev, 12) / 2, t: CY + 5, b: CY + 20 },   // the centre word
                         { l: C - 30, r: C + 30, t: 0, b: 16 }, { l: C - 30, r: C + 30, t: S - 56, b: S - 40 }];   // brighter / darker
@@ -202,7 +203,7 @@ function Rings({ x, rows }: { x: Explanation; rows: Row[] }) {
     taken.push({ l: x0, r: x0 + RING[b].length * 5.6, t: y0 - 9, b: y0 + 3 });
   }
   const order = [...dots].filter((d) => !d.faded).sort((a, b) => Number(b.chosen) - Number(a.chosen) || b.r.total - a.r.total).slice(0, 6);
-  const labels = placeLabels(order.map((d) => ({ key: d.r.c.word, x: d.cx, y: d.cy, text: d.r.c.word, fontSize: d.chosen ? 13 : 11, always: d.chosen })),
+  const labels = placeLabels(order.map((d) => ({ key: d.r.c.word, x: d.cx, y: d.cy, text: d.r.c.word, fontSize: d.chosen ? 13 : 11, always: d.chosen || d === order[0] || d === order[1] })),
                              [...dots.map((d) => ({ x: d.cx, y: d.cy, r: d.chosen ? 8 : 4 })), { x: C, y: CY, r: 6 }], taken, S, S - 40);
   return (
     // in the desktop panel the picture takes whatever height is left, so the panel fits without scrolling
