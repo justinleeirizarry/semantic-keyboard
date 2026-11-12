@@ -4,6 +4,7 @@
 // colour, so a repeated shape shows as matching arrows. Hovering a word shows the note it was played on.
 import { useEffect, useState } from "react";
 import type { ContourPoint } from "./ContourChart";
+import { placeLabels, type Box } from "../lib/labels";
 
 export interface MapPoint extends ContourPoint {
   dir?: number[];      // position along the named directions
@@ -80,30 +81,15 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
   const boxes: { x: number; y: number; w: number }[] = [   // the axis names, so words don't land on them
     { x: W / 2, y: PAD_TOP - 14, w: AXES.y.hi.length * 6 + 8 }, { x: W / 2, y: H - PAD_BOTTOM + 18, w: AXES.y.lo.length * 6 + 8 },
   ];
-  type Label = { x: number; y: number; anchor: "middle" | "start" | "end" };
-  const labels = new Map<number, Label>();
-  // every dot is an obstacle, the newest one a little bigger
-  const dots = shown.map(({ i }) => ({ ...at.get(i)!, r: i === last ? 8 : 5 }));
-  const taken: { l: number; r: number; t: number; b: number }[] = boxes.map((b) => ({ l: b.x - b.w / 2, r: b.x + b.w / 2, t: b.y - 11, b: b.y + 3 }));
-  // the side axis names too ("calm" left of the plot, "energetic" right of it)
+  // the axis names are taken: bright / dark above and below the plot, calm / energetic either side
   const sideW = (t: string) => t.length * 6.2 + 6;
-  taken.push({ l: PAD_X - 12 - sideW(AXES.x.lo), r: PAD_X - 8, t: midY - 8, b: midY + 7 },
-             { l: W - PAD_X + 8, r: W - PAD_X + 12 + sideW(AXES.x.hi), t: midY - 8, b: midY + 7 });
-  for (const { p, i } of order) {
-    const c = at.get(i)!, fs = i === last ? 14 : 12, w = p.word.length * fs * 0.58 + 4, asc = fs * 0.75;
-    const spots: Label[] = [
-      { x: c.x, y: c.y - 10, anchor: "middle" }, { x: c.x, y: c.y + 8 + asc, anchor: "middle" },
-      { x: c.x + 10, y: c.y + asc / 2 - 1, anchor: "start" }, { x: c.x - 10, y: c.y + asc / 2 - 1, anchor: "end" },
-    ];
-    for (const sp of spots) {
-      const l = sp.anchor === "middle" ? sp.x - w / 2 : sp.anchor === "start" ? sp.x : sp.x - w;
-      const bx = { l: l - 2, r: l + w + 2, t: sp.y - asc - 2, b: sp.y + 3 };
-      const hits = (o: typeof bx) => o.l < bx.r && bx.l < o.r && o.t < bx.b && bx.t < o.b;
-      if (bx.l < 0 || bx.r > W || bx.t < 0 || bx.b > H) continue;
-      if (taken.some(hits) || dots.some((d) => hits({ l: d.x - d.r, r: d.x + d.r, t: d.y - d.r, b: d.y + d.r }))) continue;
-      taken.push(bx); labels.set(i, sp); break;
-    }
-  }
+  const taken: Box[] = [
+    ...boxes.map((b) => ({ l: b.x - b.w / 2, r: b.x + b.w / 2, t: b.y - 11, b: b.y + 3 })),
+    { l: PAD_X - 12 - sideW(AXES.x.lo), r: PAD_X - 8, t: midY - 8, b: midY + 7 },
+    { l: W - PAD_X + 8, r: W - PAD_X + 12 + sideW(AXES.x.hi), t: midY - 8, b: midY + 7 },
+  ];
+  const labels = placeLabels(order.map(({ p, i }) => ({ key: i, ...at.get(i)!, text: p.word, fontSize: i === last ? 14 : 12, always: i === last })),
+                             shown.map(({ i }) => ({ ...at.get(i)!, r: i === last ? 8 : 5 })), taken, W, H);
   const h = hover !== null && at.has(hover) ? at.get(hover)!.p : null;
   const echoes = shown.some(({ p }) => p.echoOf !== undefined);
   const describe = (p: MapPoint) => [where(p.dir![yi], AXES.y.lo, AXES.y.hi), where(p.dir![xi], AXES.x.lo, AXES.x.hi)]

@@ -1,6 +1,7 @@
 // "How it works": for the last key press, a plain-words story of what the keyboard looked for, a picture of the
 // words it could have played around the previous word (closer = more similar, higher = brighter), and the numbers
 // for anyone curious.
+import { placeLabels, textWidth, type Box } from "../lib/labels";
 import { BANDS, echoScore, keyScore, poolFor, stepScore, type Band, type Candidate, type Decision, type Settings } from "../engine/brain";
 
 export interface Explanation {
@@ -48,7 +49,44 @@ const andList = (xs: string[]) => xs.join(" and ");
 // One type scale for the whole panel: a 17px lead, 14px body, 12px section headings and captions.
 const HEADING = "text-xs font-semibold text-muted-foreground";
 
-function Story({ x }: { x: Explanation }) {
+const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
+
+/** A word, quoted and in ink, as the story names it. */
+function W({ children }: { children: string }) {
+  return <b className="font-semibold text-foreground">"{children}"</b>;
+}
+
+/** What happened after the press, in the order it happened: gather, ask the model, weigh, pick. Numbered, because
+ *  it is a real sequence, and with this press's own numbers, so it reads as the work it is. */
+function Steps({ x, best }: { x: Explanation; best: Row[] }) {
+  const step = x.decision.step, echo = x.decision.echo, lastWord = x.chain.at(-1)!;
+  const byModel = best.some((r) => r.share !== null);
+  const fav = byModel ? [...best].sort((a, b) => (b.share ?? 0) - (a.share ?? 0))[0] : null;
+  const rank = best.findIndex((r) => r.c.word === x.decision.word) + 1;
+  const toneLean = x.settings.tone > 60 ? "bright" : x.settings.tone < 40 ? "dark" : null;
+  const gather = echo ? <>It gathered {best.length} words that could make the same move from <W>{lastWord}</W>.</>
+    : step ? <>It gathered {best.length} words {LOOKED_FOR[step.band]} <W>{lastWord}</W>.</>
+    : <>It gathered the {best.length} words closest in meaning to <W>{lastWord}</W>.</>;
+  const ask = fav ? <>It asked its language model which of them should come next. Its favourite was <W>{fav.c.word}</W> ({Math.round(fav.share! * 100)}%).</>
+    : <>You played before its language model had finished, so it went by closeness of meaning alone.</>;
+  const weigh = echo ? <>It weighed that against how closely each word repeats the move</>
+    : step && step.semitones !== 0 ? <>It weighed that against which words move the way your melody did: a little {step.semitones > 0 ? "brighter" : "darker"}</>
+    : step ? <>It weighed that against how close each word stays</>
+    : <>It weighed that against what this key wants: {toneWord(x.decision.targetPitch)}</>;
+  const pick = rank <= 1 ? <><W>{x.decision.word}</W> came out on top.</>
+    : <>The mode slider lets it take a chance, so it played <W>{x.decision.word}</W>, its {ordinal(rank)} choice.</>;
+  return (
+    <ol className="flex flex-col gap-1.5 text-sm leading-relaxed text-muted-foreground" data-testid="steps">
+      {[gather, ask, <>{weigh}{toneLean && <>, with your tone slider leaning {toneLean}</>}.</>, pick].map((t, k) => (
+        <li key={k} className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-baseline text-pretty">
+          <span className="text-xs tabular-nums text-faint">{k + 1}</span><span>{t}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Story({ x, best }: { x: Explanation; best: Row[] }) {
   const step = x.decision.step;
   const lastWord = x.chain.at(-1);
   if (x.decision.source === "start" || !lastWord)
@@ -62,42 +100,30 @@ function Story({ x }: { x: Explanation }) {
     );
   const n = step ? Math.abs(step.semitones) : 0;
   const echo = x.decision.echo;
-  if (echo)
-    return (
-      <section className="flex flex-col gap-2" data-testid="story">
-        <p className="text-[17px] font-medium leading-snug text-balance">
-          You repeated a <b className="font-semibold">{echo.length + 1}-note pattern</b> from earlier in your tune.
-        </p>
-        <p className="text-sm leading-relaxed text-muted-foreground text-pretty" data-testid="echo">
-          {/* the earlier move it repeats, in green: the same "repeats X → Y" the caption shows */}
-          Back then, <b className="font-semibold text-accent">"{echo.from[0]}"</b> went to <b className="font-semibold text-accent">"{echo.from[1]}"</b>
-          {echo.towards.length > 0 && <>: {andList(echo.towards)}</>}. So it made {matchWords(echo.match)} from <b className="font-semibold text-foreground">"{lastWord}"</b>.
-        </p>
-      </section>
-    );
   return (
-    <section className="flex flex-col gap-2" data-testid="story">
-      {step ? (
-        <>
+    <section className="flex flex-col gap-3" data-testid="story">
+      {echo ? (
+        <div className="flex flex-col gap-2">
           <p className="text-[17px] font-medium leading-snug text-balance">
-            You moved <b className="font-semibold">{n === 0 ? "to the same key" : `${n} key${n > 1 ? "s" : ""} to the ${step.semitones > 0 ? "right" : "left"}`}</b>
-            {n > 0 && <>: {MOVE[step.band]}</>}.
+            You repeated a <b className="font-semibold">{echo.length + 1}-note pattern</b> from earlier in your tune.
           </p>
-          <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
-            So it looked for words {LOOKED_FOR[step.band]} <b className="font-semibold text-foreground">"{lastWord}"</b>
-            {n > 0 && <>, a little {step.semitones > 0 ? "brighter" : "darker"}</>}.
+          <p className="text-sm leading-relaxed text-muted-foreground text-pretty" data-testid="echo">
+            {/* the earlier move it repeats, in green: the same "repeats X → Y" the caption shows */}
+            Back then, <b className="font-semibold text-accent">"{echo.from[0]}"</b> went to <b className="font-semibold text-accent">"{echo.from[1]}"</b>
+            {echo.towards.length > 0 && <>: {andList(echo.towards)}</>}. So it aimed for {matchWords(echo.match)} from <b className="font-semibold text-foreground">"{lastWord}"</b>.
           </p>
-        </>
+        </div>
+      ) : step ? (
+        <p className="text-[17px] font-medium leading-snug text-balance">
+          You moved <b className="font-semibold">{n === 0 ? "to the same key" : `${n} key${n > 1 ? "s" : ""} to the ${step.semitones > 0 ? "right" : "left"}`}</b>
+          {n > 0 && <>: {MOVE[step.band]}</>}.
+        </p>
       ) : (
-        <>
-          <p className="text-[17px] font-medium leading-snug text-balance">
-            You pressed a key on the <b className="font-semibold">{keyPlace(x.decision.targetPitch)}</b> of the keyboard.
-          </p>
-          <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
-            So it looked for words close to <b className="font-semibold text-foreground">"{lastWord}"</b> with {toneWord(x.decision.targetPitch)}.
-          </p>
-        </>
+        <p className="text-[17px] font-medium leading-snug text-balance">
+          You played <b className="font-semibold">{x.note}</b>, on the {keyPlace(x.decision.targetPitch)} of the keyboard.
+        </p>
       )}
+      <Steps x={x} best={best} />
     </section>
   );
 }
@@ -163,22 +189,18 @@ function Rings({ x, rows }: { x: Explanation; rows: Row[] }) {
              cx: Math.max(30, Math.min(S - 30, C + side * rr * Math.cos(phi))),
              cy: Math.max(26, Math.min(S - 62, CY - rr * Math.sin(phi))) };
   });
-  // Label the played word, then the best few, placing each above its dot, else below, else not at all, so no two
-  // labels (or a label and the centre word) overlap.
-  const boxes: { x: number; y: number; w: number }[] = [{ x: C, y: CY + 16, w: (x.chain.at(-1)?.length ?? 4) * 7.2 + 8 }];
-  if (step) for (const b of ["close", "medium", "far"] as const) {   // the ring names, so words don't land on them
-    const r = { close: 62, medium: 112, far: 162 }[b], w = RING[b].length * 5.6;
-    boxes.push({ x: C + r * 0.71 + 4 + w / 2, y: CY - r * 0.71, w });
+  // Label the played word, then the best few, each around its dot (above, below, right or left) clear of every
+  // other label, every dot, the centre word and the ring names; one that finds no room is left unlabelled.
+  const prev = x.chain.at(-1) ?? "";
+  const taken: Box[] = [{ l: C - textWidth(prev, 12) / 2, r: C + textWidth(prev, 12) / 2, t: CY + 5, b: CY + 20 },   // the centre word
+                        { l: C - 30, r: C + 30, t: 0, b: 16 }, { l: C - 30, r: C + 30, t: S - 56, b: S - 40 }];   // brighter / darker
+  if (step) for (const b of ["close", "medium", "far"] as const) {   // the ring names
+    const r = { close: 62, medium: 112, far: 162 }[b], x0 = C + r * 0.71 + 4, y0 = CY - r * 0.71;
+    taken.push({ l: x0, r: x0 + RING[b].length * 5.6, t: y0 - 9, b: y0 + 3 });
   }
-  const clash = (bx: number, by: number, w: number) => boxes.some((b) => Math.abs(b.x - bx) < (b.w + w) / 2 && Math.abs(b.y - by) < 16);
   const order = [...dots].filter((d) => !d.faded).sort((a, b) => Number(b.chosen) - Number(a.chosen) || b.r.total - a.r.total).slice(0, 6);
-  const labels = new Map<string, number>();
-  for (const d of order) {
-    const w = d.r.c.word.length * (d.chosen ? 7.6 : 6.4) + 6;
-    for (const y of [d.cy - 9, d.cy + 17]) {
-      if (!clash(d.cx, y, w)) { boxes.push({ x: d.cx, y, w }); labels.set(d.r.c.word, y); break; }
-    }
-  }
+  const labels = placeLabels(order.map((d) => ({ key: d.r.c.word, x: d.cx, y: d.cy, text: d.r.c.word, fontSize: d.chosen ? 13 : 11, always: d.chosen })),
+                             [...dots.map((d) => ({ x: d.cx, y: d.cy, r: d.chosen ? 8 : 4 })), { x: C, y: CY, r: 6 }], taken, S, S - 40);
   return (
     // in the desktop panel the picture takes whatever height is left, so the panel fits without scrolling
     <svg viewBox={`0 0 ${S} ${S - 40}`} className="block w-full h-auto lg:max-h-[max(180px,calc(100dvh-33rem))]" role="img" data-testid="rings"
@@ -199,12 +221,15 @@ function Rings({ x, rows }: { x: Explanation; rows: Row[] }) {
                 fill={d.chosen ? "var(--current)" : "var(--faint)"} stroke="var(--background)" strokeWidth={d.chosen ? 2 : 0} />
       ))}
       {dots.filter((d) => labels.has(d.r.c.word)).map((d) => (
-        <text key={`l-${d.r.c.word}`} x={d.cx} y={labels.get(d.r.c.word)} textAnchor="middle" fontSize={d.chosen ? 13 : 11}
-              fontWeight={d.chosen ? 700 : 400} fill={d.chosen ? "var(--foreground)" : "var(--muted-foreground)"}>{d.r.c.word}</text>
+        <text key={`l-${d.r.c.word}`} x={labels.get(d.r.c.word)!.x} y={labels.get(d.r.c.word)!.y} textAnchor={labels.get(d.r.c.word)!.anchor}
+              fontSize={d.chosen ? 13 : 11} fontWeight={d.chosen ? 700 : 400}
+              stroke="var(--background)" strokeWidth={4} strokeLinejoin="round" paintOrder="stroke"
+              fill={d.chosen ? "var(--foreground)" : "var(--muted-foreground)"}>{d.r.c.word}</text>
       ))}
       {/* the previous word, the last step of your tune: green, as on the line chart */}
       <circle cx={C} cy={CY} r={4} fill="var(--accent)" />
-      <text x={C} y={CY + 16} textAnchor="middle" fontSize="12" fontWeight={600} fill="var(--foreground)">{x.chain.at(-1)}</text>
+      <text x={C} y={CY + 16} textAnchor="middle" fontSize="12" fontWeight={600} fill="var(--foreground)"
+            stroke="var(--background)" strokeWidth={4} strokeLinejoin="round" paintOrder="stroke">{x.chain.at(-1)}</text>
     </svg>
   );
 }
@@ -290,7 +315,7 @@ export default function HowItWorks({ x }: { x: Explanation | null }) {
           Replaying your tune: the same notes as before, new words.
         </p>
       )}
-      <Story x={x} />
+      <Story x={x} best={best} />
       {started && <Picks x={x} best={best} />}
       {started && <Picture x={x} rows={rows} />}
       <Numbers x={x} rows={rows} />

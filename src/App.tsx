@@ -475,15 +475,16 @@ export default function App() {
         <WordDisplay current={current} compact={isScrolled} modeName={mapping === "relational" ? "Melody" : "Pitch"}
                      modeText={MODE_TEXT[mapping]} showMode={modeJustChanged}
                      choices={showChoices ? explain?.decision.alternatives : undefined}
-                     beside={showChart && viewOptions.length > 1 ? (   // wide screens: the chart switch, just right of the word
+                     beside={showChart && viewOptions.length > 1 && !showHow ? (   // wide screens, panel closed: the switch, just right of the word
                        <TextToggle label="Chart" size="text-xs" value={view} onChange={setView} options={viewOptions} />
                      ) : undefined} />
       </div>
       {showChart && viewOptions.length > 1 && (
         // two views of the same notes: the melody beside the words' tone, or the words on the map of directions
-        // (narrow screens only: on wide ones the switch sits beside the word, above)
-        <div className="w-full flex justify-center px-4 lg:hidden">
-          <div className="w-full max-w-[820px] flex justify-end">
+        // narrow screens, or with the "What?" panel open (the page is narrower then, and a long word would push the
+        // switch past the panel's edge): the switch on its own line above the chart
+        <div className={`w-full flex justify-center px-4 ${showHow ? "" : "lg:hidden"}`}>
+          <div className="w-full max-w-[820px] flex justify-center">
             <TextToggle label="Chart" size="text-xs" value={view} onChange={setView} options={viewOptions} />
           </div>
         </div>
