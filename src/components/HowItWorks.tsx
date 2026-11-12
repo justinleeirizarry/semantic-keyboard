@@ -66,21 +66,33 @@ function Steps({ x, best }: { x: Explanation; best: Row[] }) {
   // the model's favourite can lose on the weighing (a bright word after a move to the left, say): say so, or the
   // top picks below would seem to contradict step 2
   const pushedOut = !!fav && fav.c.word !== x.decision.word && best.indexOf(fav) >= 3;
+  // ...or just move another word ahead of it (still in the top picks)
+  const overtaken = !!fav && !pushedOut && best[0] !== fav;
   const toneLean = x.settings.tone > 60 ? "bright" : x.settings.tone < 40 ? "dark" : null;
   const gather = echo ? <>It gathered {best.length} words that could make the same move from <W>{lastWord}</W>.</>
     : step ? <>It gathered {best.length} words {LOOKED_FOR[step.band]} <W>{lastWord}</W>.</>
     : <>It gathered the {best.length} words closest in meaning to <W>{lastWord}</W>.</>;
   const ask = fav ? <>It asked its language model which of them should come next. Its favourite was <W>{fav.c.word}</W> ({Math.round(fav.share! * 100)}%).</>
     : <>You played before its language model had finished, so it went by closeness of meaning alone.</>;
-  const weigh = echo ? <>It weighed that against how closely each word repeats the move</>
-    : step && step.semitones !== 0 ? <>It weighed that against which words move the way your melody did: a little {step.semitones > 0 ? "brighter" : "darker"}</>
-    : step ? <>It weighed that against how close each word stays</>
-    : <>It weighed that against what this key wants: {toneWord(x.decision.targetPitch)}</>;
+  // step 3: what the model's answer was weighed against. A repeated note has no direction, so then only the tone
+  // slider counts (and with it centred, nothing does)
+  const sameKey = !!step && step.semitones === 0;
+  const lean = toneLean && <>your tone slider, which leans {toneLean}</>;
+  const weigh = sameKey
+    ? (lean ? <>It weighed that against {lean}.</> : <>A repeated note has no direction, so there was nothing else to weigh.</>)
+    : <>{echo ? <>It weighed that against how closely each word repeats the move</>
+        : step ? <>It weighed that against which words move the way your melody did: a little {step.semitones > 0 ? "brighter" : "darker"}</>
+        : <>It weighed that against what this key wants: {toneWord(x.decision.targetPitch)}</>}
+       {lean && <>, and against {lean}</>}.</>;
+  // step 4: the pick. When the favourite was weighed down but still played, say both, or steps 2 and 4 seem to clash
+  const favPlayed = !!fav && fav.c.word === x.decision.word;
   const pick = rank <= 1 ? <><W>{x.decision.word}</W> came out on top.</>
-    : <>The mode slider lets it take a chance, so it played <W>{x.decision.word}</W>, its {ordinal(rank)} choice.</>;
+    : favPlayed ? <>After the weighing <W>{x.decision.word}</W> was only {ordinal(rank)}, but the mode slider lets it take a chance, so it played it anyway.</>
+    : <>The mode slider lets it take a chance, so it played <W>{x.decision.word}</W>, {ordinal(rank)} after the weighing.</>;
   return (
     <ol className="flex flex-col gap-1.5 text-sm leading-relaxed text-muted-foreground" data-testid="steps">
-      {[gather, ask, <>{weigh}{toneLean && <>, with your tone slider leaning {toneLean}</>}.{pushedOut && <> That pushed <W>{fav!.c.word}</W> out of the top picks.</>}</>, pick].map((t, k) => (
+      {[gather, ask, <>{weigh}{pushedOut ? <> That pushed <W>{fav!.c.word}</W> out of the top picks.</>
+        : overtaken && <> That moved <W>{best[0].c.word}</W> ahead of <W>{fav!.c.word}</W>.</>}</>, pick].map((t, k) => (
         <li key={k} className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-baseline text-pretty">
           <span className="text-xs tabular-nums text-faint">{k + 1}</span><span>{t}</span>
         </li>
