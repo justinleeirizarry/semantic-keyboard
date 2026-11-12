@@ -63,6 +63,9 @@ function Steps({ x, best }: { x: Explanation; best: Row[] }) {
   const byModel = best.some((r) => r.share !== null);
   const fav = byModel ? [...best].sort((a, b) => (b.share ?? 0) - (a.share ?? 0))[0] : null;
   const rank = best.findIndex((r) => r.c.word === x.decision.word) + 1;
+  // the model's favourite can lose on the weighing (a bright word after a move to the left, say): say so, or the
+  // top picks below would seem to contradict step 2
+  const pushedOut = !!fav && fav.c.word !== x.decision.word && best.indexOf(fav) >= 3;
   const toneLean = x.settings.tone > 60 ? "bright" : x.settings.tone < 40 ? "dark" : null;
   const gather = echo ? <>It gathered {best.length} words that could make the same move from <W>{lastWord}</W>.</>
     : step ? <>It gathered {best.length} words {LOOKED_FOR[step.band]} <W>{lastWord}</W>.</>
@@ -77,7 +80,7 @@ function Steps({ x, best }: { x: Explanation; best: Row[] }) {
     : <>The mode slider lets it take a chance, so it played <W>{x.decision.word}</W>, its {ordinal(rank)} choice.</>;
   return (
     <ol className="flex flex-col gap-1.5 text-sm leading-relaxed text-muted-foreground" data-testid="steps">
-      {[gather, ask, <>{weigh}{toneLean && <>, with your tone slider leaning {toneLean}</>}.</>, pick].map((t, k) => (
+      {[gather, ask, <>{weigh}{toneLean && <>, with your tone slider leaning {toneLean}</>}.{pushedOut && <> That pushed <W>{fav!.c.word}</W> out of the top picks.</>}</>, pick].map((t, k) => (
         <li key={k} className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-baseline text-pretty">
           <span className="text-xs tabular-nums text-faint">{k + 1}</span><span>{t}</span>
         </li>
