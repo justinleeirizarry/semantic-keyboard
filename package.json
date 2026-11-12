@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "deploy": "tsc -b && cf deploy"
+    "deploy": "tsc -b && cf deploy",
+    "space:dev": "vite --config space/vite.config.ts",
+    "space:build": "vite build --config space/vite.config.ts"
   },
   "dependencies": {
     "gsap": "^3.13.0",

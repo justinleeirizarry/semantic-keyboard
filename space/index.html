@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ask about words</title>
+    <meta name="description" content="A 23 MB word scorer that runs in your browser and returns calibrated probabilities." />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="head">
+        <h1>Ask about words</h1>
+        <p class="lede">
+          A 23&nbsp;MB model that answers questions about words, right here in your browser. Give it a state, a question
+          and some options: it returns a probability for each, and spreads them out when there's no right answer.
+        </p>
+        <p class="links">
+          <a href="https://huggingface.co/actuallywolverine/tony-soprano" target="_blank" rel="noopener">Model card</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://semantic-keyboard.pt1-lab.workers.dev" target="_blank" rel="noopener">Play the Semantic Keyboard</a>
+        </p>
+      </header>
+
+      <section class="examples" aria-labelledby="examples-label">
+        <h2 id="examples-label" class="label">Try an example</h2>
+        <div class="chips" id="examples"></div>
+      </section>
+
+      <form id="ask" class="card" autocomplete="off">
+        <div class="field">
+          <label for="state">State <span class="hint">what came before, e.g. "Chain: ocean -> wave" or "Word: thunder" (optional)</span></label>
+          <input id="state" name="state" type="text" />
+        </div>
+        <div class="field">
+          <label for="question">Question</label>
+          <input id="question" name="question" type="text" required />
+        </div>
+        <div class="field">
+          <span class="field-label" id="type-label">Kind of answer</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="type-label" id="types"></div>
+        </div>
+        <div class="field">
+          <label for="options">Options <span class="hint">one per line, or separated by commas</span></label>
+          <textarea id="options" name="options" rows="4" required></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit" id="go" disabled>Ask</button>
+          <span id="status" class="status" role="status">Loading the model…</span>
+        </div>
+      </form>
+
+      <section id="result" class="result" aria-live="polite" hidden>
+        <h2 class="label">Answer</h2>
+        <p id="verdict" class="verdict"></p>
+        <ol id="bars" class="bars"></ol>
+      </section>
+
+      <footer class="foot">
+        Runs on your device with onnxruntime-web: nothing you type leaves your browser.
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
