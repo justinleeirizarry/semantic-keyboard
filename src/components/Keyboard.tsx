@@ -90,11 +90,11 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
     <div className="h-[104px] sm:h-[120px] md:h-[182px] lg:h-[234px] xl:h-[260px] flex items-end justify-center">
       <div className="scale-[0.40] sm:scale-[0.46] md:scale-[0.7] lg:scale-90 xl:scale-100 origin-bottom">
         <div className="wrapper">
-          <div className="casio" role="group" aria-label="PT-1 keyboard">
+          <div className="casio" role="group" aria-label="Semantic Keyboard">
             <div className="speaker"></div>
             <div className="logo">
               <h1>
-                <span>Casio</span> <span>PT-1</span>
+                <span>Semantic</span> <span>Keyboard</span>
               </h1>
             </div>
             <div className="controls">
