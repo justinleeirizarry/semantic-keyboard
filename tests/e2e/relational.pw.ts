@@ -25,7 +25,7 @@ const show = (ps: Played[]) => ps.map((p) => `${p.word}${p.source === "start" ? 
 test("the melody's shape shapes the word path", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("status")).toHaveText("model ready", { timeout: 90_000 });
-  await expect(page.getByTestId("mapping")).toContainText("How far you move between keys picks the word");
+  await expect(page.getByTestId("mapping")).toContainText("Small steps between keys keep words similar");
 
   // the history tags each word with the step that chose it: C4 -> F4 is +5 semitones, a related idea
   await page.getByRole("button", { name: "White key 1", exact: true }).click();          // C4

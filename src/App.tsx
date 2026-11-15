@@ -30,7 +30,7 @@ const BAND_LABEL: Record<Band, string> = { close: "small move", medium: "medium 
 const KEY_PLACE = (register: number) =>
   register < 2.5 ? "far left" : register < 4.5 ? "left side" : register < 5.5 ? "middle" : register < 7.5 ? "right side" : "far right";
 const MODE_TEXT: Record<Mapping, string> = {
-  relational: "How far you move between keys picks the word: stay close and the words stay similar, jump across the keyboard and they leap somewhere new. Moving right makes words brighter, moving left darker.",
+  relational: "Small steps between keys keep words similar; big jumps leap somewhere new. Right is brighter, left is darker.",
   absolute: "Each key has its own tone: keys on the left pick deep, dark words, keys on the right light, bright ones.",
 };
 interface Press { key: number; from: "player" | "demo" | "tune" }
