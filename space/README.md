@@ -7,13 +7,13 @@ sdk: static
 app_file: index.html
 pinned: false
 models:
-  - actuallywolverine/tony-soprano
+  - actuallywolverine/toney-soprano
 short_description: Ask a 23 MB word model questions, right in your browser
 ---
 
 # Ask about words
 
-A playground for [Toney Soprano](https://huggingface.co/actuallywolverine/tony-soprano), a small calibrated scorer
+A playground for [Toney Soprano](https://huggingface.co/actuallywolverine/toney-soprano), a small calibrated scorer
 for questions about words. Give it a state, a question and some options: it returns a probability for each, and
 spreads them out when there's no right answer.
 

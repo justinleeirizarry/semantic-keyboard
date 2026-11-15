@@ -1,11 +1,4 @@
 /* The keyboard's look: warm cream, ink, forest green for the answer, burnt orange kept for the keyboard's "now". */
-@font-face {
-  font-family: "Satoshi";
-  src: url("../src/fonts/Satoshi-Variable.ttf") format("truetype");
-  font-weight: 300 900;
-  font-display: swap;
-}
-
 :root {
   color-scheme: light;
   --bg: #e9e1cf;
@@ -15,7 +8,7 @@
   --faint: #857c6f;       /* marks only */
   --rule: #d3c8b1;
   --accent: #2f6b4f;      /* forest green, 4.8:1 */
-  --font: "Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 * { box-sizing: border-box; }

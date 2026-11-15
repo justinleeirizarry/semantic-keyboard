@@ -8,7 +8,7 @@ import { WordPieceTokenizer } from "../src/engine/tokenizer";
 import { Scorer, type QuestionType } from "../src/engine/scorer";
 
 const MODEL_BASE: string = import.meta.env.VITE_MODEL_BASE
-  ?? (import.meta.env.DEV ? "/model/" : "https://huggingface.co/actuallywolverine/tony-soprano/resolve/main/");
+  ?? (import.meta.env.DEV ? "/model/" : "https://huggingface.co/actuallywolverine/toney-soprano/resolve/main/");
 
 interface Example { title: string; state: string; question: string; type: QuestionType; options: string[] }
 
