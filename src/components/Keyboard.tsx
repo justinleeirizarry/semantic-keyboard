@@ -71,8 +71,7 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
     onClick: () => { if (pointerFired.current) { pointerFired.current = false; return; } handleKeyPress(index); },
   });
 
-  const pressRef = React.useRef(handleKeyPress);
-  pressRef.current = handleKeyPress;
+  const pressFromComputer = React.useEffectEvent((index: number) => handleKeyPress(index));
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -81,7 +80,7 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
       const index = COMPUTER_KEYS[e.key.toLowerCase()];
       if (index === undefined) return;
       e.preventDefault();
-      pressRef.current(index);
+      pressFromComputer(index);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
