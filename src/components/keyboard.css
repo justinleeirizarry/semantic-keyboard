@@ -332,40 +332,6 @@
   background-image: linear-gradient(#1d1e23 45%, #3f3d40 55%);
 }
 
-.volume-handle {
-  display: block;
-  width: 19px;
-  height: 19px;
-  border-radius: 2px;
-  position: absolute;
-  left: 14px;
-  top: 1px;
-  background-color: #6a6964;
-  background-image:
-    radial-gradient(#262626 50%, #3e3d39 80%),
-    radial-gradient(#353537, #3e3e40 80%, #323031 90%),
-    linear-gradient(#4c4942, #676860 10% 25%, #282c2c 30% 70%, #777370 75%),
-    linear-gradient(#4c4942, #676860 10% 25%, #282c2c 30% 70%, #777370 75%);
-  background-size:
-    17px 4px,
-    15px 15px,
-    3px 20px,
-    3px 20px;
-  background-repeat: no-repeat;
-  background-position:
-    bottom left,
-    2px 0,
-    top right,
-    top left;
-  box-shadow:
-    0 1.5px 0.75px -0.5px #454442 inset,
-    0 2px 1px -0.5px #797876 inset,
-    -0.5px 0 0.5px rgba(30, 32, 36, 0.5) inset,
-    5px 0 6px -2px rgba(24, 23, 28, 0.3),
-    0 5px 4px rgba(76, 74, 72, 0.3),
-    0 6px 2px -3px rgba(76, 74, 72, 0.75);
-}
-
 .tone-container {
   display: block;
   width: 52px;
@@ -401,40 +367,6 @@
     -1px 0 0.5px #cbc8c1,
     1px 0 0.5px #e9ebdd,
     0 -1px 0.5px #e2e2e2;
-}
-
-.tone-handle {
-  display: block;
-  position: absolute;
-  width: 19px;
-  height: 18px;
-  border-radius: 2px;
-  left: 5px;
-  top: 1px;
-  background-color: #6a6964;
-  background-image:
-    radial-gradient(#272729, #22211c 60%, #5f5c55),
-    radial-gradient(#3e3f41, #363638 80%, #272729 90%),
-    linear-gradient(#4c4942, #676860 10% 25%, #282c2c 30% 70%, #777370 75%),
-    linear-gradient(#4f4a46, #65645f);
-  background-size:
-    18px 4px,
-    15px 15px,
-    2px 20px,
-    3px 20px;
-  background-repeat: no-repeat;
-  background-position:
-    bottom left,
-    2.25px 0,
-    top right,
-    top left;
-  box-shadow:
-    0 1.5px 0.75px -0.5px #494846 inset,
-    0 2.5px 1px -0.75px #313131 inset,
-    -0.75px 0 0.5px -0.25px #454545 inset,
-    0.5px 0 0.5px #3d3a35 inset,
-    0 5px 4px 1px rgba(76, 74, 72, 0.4),
-    0 6px 2px -3px rgba(76, 74, 72, 0.7);
 }
 
 /* printed names above the small buttons, as on the real PT-1: the name, then a small square dot just over the
@@ -480,14 +412,15 @@
   margin-bottom: 1px;
 }
 
-.clear-label { left: 350px; }
-.del-label { left: 375px; }
-.down-label { left: 400px; }
-.up-label { left: 425px; }
-.select-label { left: 450px; }
-.reset-label { left: 475px; }
-.demo-label { left: 500px; }
-.memory-label { left: 525px; }
+/* each small button and its printed name share a position */
+.clear.btn, .clear-label { left: 350px; }
+.del.btn, .del-label { left: 375px; }
+.down.btn, .down-label { left: 400px; }
+.up.btn, .up-label { left: 425px; }
+.select.btn, .select-label { left: 450px; }
+.reset.btn, .reset-label { left: 475px; }
+.demo.btn, .demo-label { left: 500px; }
+.memory.btn, .memory-label { left: 525px; }
 
 .btn {
   display: block;
@@ -498,9 +431,8 @@
   border-radius: 1px;
 }
 
-.clear.btn {
-  left: 350px;
-  background-color: #7c99db;
+.clear.btn,
+.memory.btn {
   box-shadow:
     0 -1px 1px -0.5px #2f3b43 inset,
     0 -2px 0.5px -0.5px #474d67 inset,
@@ -512,8 +444,11 @@
     0 2px 4px #d6d4c5;
 }
 
+.clear.btn {
+  background-color: #7c99db;
+}
+
 .del.btn {
-  left: 375px;
   background-color: #eb8372;
   box-shadow:
     0.5px 0 0.5px #945c4e inset,
@@ -528,7 +463,6 @@
 }
 
 .down.btn {
-  left: 400px;
   background-color: #ee8273;
   box-shadow:
     0.5px 0 0.5px #c07c69 inset,
@@ -542,9 +476,8 @@
     0 2px 4px #dbbbb0;
 }
 
-.up.btn {
-  left: 425px;
-  background-color: #eb8372;
+.up.btn,
+.select.btn {
   box-shadow:
     0.5px 0 0.5px #945c4e inset,
     0 -1px 1px -0.5px #6a331e inset,
@@ -555,25 +488,17 @@
     0 4px 4px -1px #c9a99a,
     -0.5px 0 0.5px #d5aea2,
     0 2px 4px #dbbbb0;
+}
+
+.up.btn {
+  background-color: #eb8372;
 }
 
 .select.btn {
-  left: 450px;
   background-color: #ee8273;
-  box-shadow:
-    0.5px 0 0.5px #945c4e inset,
-    0 -1px 1px -0.5px #6a331e inset,
-    0 -2px 0.5px -0.5px #a65f50 inset,
-    0 0 1.25px 1px #d38671 inset,
-    0 0 1px 1px #ef8c7f inset,
-    0 3px 3px -1px #966c51,
-    0 4px 4px -1px #c9a99a,
-    -0.5px 0 0.5px #d5aea2,
-    0 2px 4px #dbbbb0;
 }
 
 .reset.btn {
-  left: 475px;
   background-color: #edaf5d;
   box-shadow:
     0.75px 0 0.5px #ae8059 inset,
@@ -588,7 +513,6 @@
 }
 
 .demo.btn {
-  left: 500px;
   background-color: #8ed8c5;
   box-shadow:
     1.25px 0 0.5px #729883 inset,
@@ -600,17 +524,7 @@
 }
 
 .memory.btn {
-  left: 525px;
   background-color: #92a5c3;
-  box-shadow:
-    0 -1px 1px -0.5px #2f3b43 inset,
-    0 -2px 0.5px -0.5px #474d67 inset,
-    0 0 1px 1.25px #93a6d1 inset,
-    0 0 1px 0.5px #889fbf inset,
-    0 3px 3px -1px #59524c,
-    0 4px 4px -1px #9d998e,
-    -0.5px 0 0.5px #707e9a,
-    0 2px 4px #d6d4c5;
 }
 
 .bigbtn {
