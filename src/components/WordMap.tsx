@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import type { ContourPoint } from "./ContourChart";
 import { placeLabels, type Box } from "../lib/labels";
+import { useNarrow } from "../hooks/useNarrow";
 
 export interface MapPoint extends ContourPoint {
   dir?: number[];      // position along the named directions
@@ -19,17 +20,6 @@ const RANGE = 1.6;   // positions are in rating standard deviations; 90% of word
 const MOTIF_STYLES = [{ c: "var(--accent)", dash: undefined }, { c: "var(--foreground)", dash: undefined },
                       { c: "var(--accent)", dash: "7 5" }, { c: "var(--foreground)", dash: "7 5" }];
 const AXES = { x: { dim: "arousal", lo: "calm", hi: "energetic" }, y: { dim: "brightness", lo: "dark", hi: "bright" } };
-
-function useNarrow() {
-  const q = "(max-width: 640px)";
-  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia(q), on = () => setNarrow(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return narrow;
-}
 
 const where = (v: number, lo: string, hi: string) => (v > 0.5 ? hi : v < -0.5 ? lo : null);
 

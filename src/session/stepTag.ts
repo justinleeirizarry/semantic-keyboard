@@ -2,11 +2,9 @@
 // sits (Pitch mode), and whether the word repeated an earlier move or came from the recorded tune.
 import type { Band, Decision } from "../engine/brain";
 import type { PressSource } from "./session";
+import { keyPlace } from "../lib/words";
 
 const BAND_LABEL: Record<Band, string> = { close: "small move", medium: "medium move", far: "big jump" };
-
-export const keyPlace = (register: number) =>
-  register < 2.5 ? "far left" : register < 4.5 ? "left side" : register < 5.5 ? "middle" : register < 7.5 ? "right side" : "far right";
 
 export function stepTag(d: Decision, from: PressSource): string {
   const s = d.step, n = s ? Math.abs(s.semitones) : 0;

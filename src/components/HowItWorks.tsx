@@ -3,6 +3,7 @@
 // for anyone curious.
 import { placeLabels, textWidth, type Box } from "../lib/labels";
 import { BANDS, echoScore, keyScore, poolFor, stepScore, type Band, type Candidate, type Decision, type Settings } from "../engine/brain";
+import { keyPlace, ordinal } from "../lib/words";
 
 export interface Explanation {
   note: string;
@@ -19,8 +20,6 @@ export interface Explanation {
 const MOVE: Record<Band, string> = { close: "a small move", medium: "a medium move", far: "a big jump" };
 const LOOKED_FOR: Record<Band, string> = { close: "similar to", medium: "related to, but not too similar to", far: "far from, but still connected to" };
 const RING: Record<Band, string> = { close: "similar", medium: "related", far: "far" };
-const keyPlace = (register: number) =>
-  register < 2.5 ? "far left" : register < 4.5 ? "left side" : register < 5.5 ? "middle" : register < 7.5 ? "right side" : "far right";
 const toneWord = (register: number) =>
   register < 3.5 ? "a deep, dark tone" : register < 6.5 ? "a middle tone" : "a light, bright tone";
 
@@ -48,8 +47,6 @@ const andList = (xs: string[]) => xs.join(" and ");
 
 // One type scale for the whole panel: a 17px lead, 14px body, 12px section headings and captions.
 const HEADING = "text-xs font-semibold text-muted-foreground";
-
-const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
 
 /** A word, quoted and in ink, as the story names it. */
 function W({ children }: { children: string }) {

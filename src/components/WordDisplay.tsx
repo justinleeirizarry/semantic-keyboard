@@ -4,9 +4,9 @@
 import type { ReactNode } from "react";
 import type { PlayedNote } from "../session/session";
 import type { Alternative } from "../engine/brain";
+import { ordinal } from "../lib/words";
 
 const pct = (chance: number) => (chance < 0.005 ? "<1%" : `${Math.round(chance * 100)}%`);
-const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
 
 // one size for the word and its placeholder, stepping down on short windows so the chart still fits above the keyboard
 const WORD = "text-5xl sm:text-7xl lg:text-8xl xl:text-9xl [@media(min-height:761px)_and_(max-height:900px)]:lg:text-8xl " +

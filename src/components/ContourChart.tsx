@@ -3,6 +3,7 @@
 // sits at its key's fixed height. The words are the story (accent line, labelled); the notes are context (faint,
 // dashed). Hovering a column shows that step in full.
 import { useEffect, useState } from "react";
+import { useNarrow } from "../hooks/useNarrow";
 
 export interface ContourPoint { note: string; midi: number; word: string; tone: number }  // tone 1 (dark) .. 9 (bright)
 
@@ -10,16 +11,6 @@ export interface ContourPoint { note: string; midi: number; word: string; tone: 
 const WIDE = { W: 820, SHOWN: 10 }, NARROW = { W: 420, SHOWN: 6 };
 const H_DEFAULT = 170, PAD_TOP = 24;
 const PAD_BOTTOM = 46;   // room under the lowest word for its label, clear of the note names along the bottom
-function useNarrow() {
-  const q = "(max-width: 640px)";
-  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia(q), on = () => setNarrow(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return narrow;
-}
 const LOW_NOTE = 60, HIGH_NOTE = 90;   // C4 .. F#6, the keyboard's range
 const toneWord = (t: number) => (t < 3.5 ? "dark" : t < 6.5 ? "middle" : "bright");
 
