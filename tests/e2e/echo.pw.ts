@@ -1,7 +1,5 @@
-// An agent plays a motif and then the same motif in other keys, and measures whether the word path repeats the
-// motif's shape: each echoing key should replay the earlier move (along brightness, warmth, energy, weight, mood)
-// much more closely than a random word from the same candidates would. This is the measurable version of the idea
-// that meaning, like a melody, is a shape of moves.
+// Plays a motif and its transpositions, and checks each echoing key replays the earlier move
+// far more closely than a random word from the same candidates would.
 import { expect, test, type Page } from "@playwright/test";
 
 interface Note { word: string; echo?: { from: [string, string]; match: number; length: number }; groupMean?: number; ms: number }
@@ -43,8 +41,7 @@ test("a repeated motif repeats the shape of the word path", async ({ page }) => 
 
   // in each later statement the 3rd note continues a 2-step repeat and the 4th a 3-step one: 4 echoes per run
   expect(echoes.length).toBeGreaterThanOrEqual(5 * 4 * 0.75);
-  // a random word at the same distance matches ~0.0 (pt1-system-one experiment 3); the shortlist average is printed
-  // for interest only: the shortlist holds the best matches already, so it varies too much run to run to test against
+  // the shortlist average is printed for interest only: it varies too much run to run to test against
   expect(match).toBeGreaterThan(0.6);
   expect(echoes.every((n) => n.echo!.match >= 0.5)).toBe(true);   // a weak match plays as a normal step
 

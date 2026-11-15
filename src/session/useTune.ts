@@ -2,11 +2,11 @@
 import { useCallback, useRef, useState } from "react";
 import type { Say } from "../hooks/useNotice";
 
-const TUNE_MAX = 32;   // notes Memory can hold
+const TUNE_MAX = 32;   // notes
 
 export function useTune(say: Say) {
   const tune = useRef<number[]>([]);
-  const replayAt = useRef(0);              // the next note One Key will play
+  const replayAt = useRef(0);
   const recordingNow = useRef(false);
   const [recording, setRecording] = useState(false);
   const [length, setLength] = useState(0);
@@ -19,7 +19,6 @@ export function useTune(say: Say) {
     say(n ? `tune saved · ${n} notes · tap One Key to play it` : "nothing recorded", !n);
   }, [say]);
 
-  /** Add a played key to the tune if recording; false when not recording. */
   const record = useCallback((key: number) => {
     if (!recordingNow.current) return false;
     tune.current.push(key);
@@ -28,7 +27,6 @@ export function useTune(say: Say) {
     return true;
   }, [stop]);
 
-  /** Memory: start recording a tune, or stop and keep it. */
   const toggle = useCallback(() => {
     if (recordingNow.current) return stop();
     tune.current = [];
@@ -38,7 +36,7 @@ export function useTune(say: Say) {
     say(null);
   }, [stop, say]);
 
-  /** One Key: the tune's next note (and the one after it), or null when nothing is recorded. */
+  /** The tune's next note and the one after it, or null when nothing is recorded. */
   const next = useCallback(() => {
     if (recordingNow.current) stop();
     const t = tune.current;

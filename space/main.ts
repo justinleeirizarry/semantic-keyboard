@@ -1,6 +1,5 @@
-// "Ask about words": the model on its own. Loads the model bundle (from the Hub, or the local copy in dev), then
-// scores the options for whatever is asked, with the keyboard's own tokenizer and scorer. One thread: the Space runs
-// inside the Hub's page, which isn't cross-origin isolated, and a single question is quick enough on one.
+// "Ask about words": the model on its own, using the keyboard's tokenizer and scorer.
+// One thread: the Space runs inside the Hub's page, which isn't cross-origin isolated.
 import * as ort from "onnxruntime-web/wasm";
 import ortLoader from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
@@ -12,7 +11,6 @@ const MODEL_BASE: string = import.meta.env.VITE_MODEL_BASE
 
 interface Example { title: string; state: string; question: string; type: QuestionType; options: string[] }
 
-// Each kind of question the model was trained on, in its training format, plus one with no right answer.
 const EXAMPLES: Example[] = [
   { title: "Next word", state: "Chain: ocean -> wave", question: "Which word should the next key play?", type: "choice",
     options: ["carpet", "tax", "surf", "invoice"] },
@@ -40,7 +38,6 @@ const stateIn = $<HTMLInputElement>("state"), questionIn = $<HTMLInputElement>("
 let type: QuestionType = "choice";
 let scorer: Scorer | null = null;
 
-// ---- the kind-of-answer switch
 const typeButtons = TYPES.map((t) => {
   const b = document.createElement("button");
   b.type = "button"; b.role = "radio"; b.textContent = t.label; b.title = t.hint;
@@ -54,7 +51,6 @@ function setType(v: QuestionType) {
 }
 setType("choice");
 
-// ---- examples: fill the form and ask at once
 for (const ex of EXAMPLES) {
   const b = document.createElement("button");
   b.type = "button"; b.className = "chip"; b.textContent = ex.title;
@@ -88,12 +84,11 @@ async function ask() {
   show(options, probs);
 }
 
-// ---- the answer: bars, best first, and a plain-words read of how sure it is
 function show(options: string[], probs: number[]) {
   const rows = options.map((o, i) => ({ o, p: probs[i] })).sort((a, b) => b.p - a.p);
   const n = rows.length, [top, second] = rows;
   const pct = (p: number) => (p < 0.005 ? "<1%" : `${Math.round(p * 100)}%`);
-  // "no right answer" only when the bars are close to even (two good answers is a different thing)
+  // near-even bars mean no right answer (two strong options is a different case)
   const even = n === 2 ? top.p < 0.6 : top.p < 1.6 / n;
   const verdict = $("verdict");
   verdict.className = "verdict";
@@ -125,7 +120,6 @@ function show(options: string[], probs: number[]) {
 }
 const strong = (t: string) => { const b = document.createElement("b"); b.textContent = t; return b; };
 
-// ---- loading, with progress for the 23 MB model
 async function fetchWithProgress(url: string, onProgress: (done: number, total: number) => void): Promise<ArrayBuffer> {
   const res = await fetch(url);
   if (!res.ok || !res.body) throw new Error(`${res.status} ${res.statusText} for ${url}`);
@@ -162,7 +156,6 @@ async function load() {
   if (pendingExample) void ask();
 }
 
-// start with the first example filled in, so the page shows what it does before anything is clicked
 const first = EXAMPLES[0];
 stateIn.value = first.state; questionIn.value = first.question; optionsIn.value = first.options.join("\n");
 pendingExample = true;

@@ -1,7 +1,4 @@
-// BERT WordPiece tokenizer (uncased), matching the Hugging Face `tokenizers` config shipped with the model:
-// BertNormalizer (clean text, CJK spacing, lowercase + strip accents), BertPreTokenizer (whitespace + punctuation),
-// WordPiece ("##" continuation, [UNK] for words over 100 chars or with no match), pair template
-// [CLS] A [SEP] B [SEP] with token types 0/1, longest-first truncation. tests/tokenizer.test.ts checks parity.
+// BERT WordPiece tokenizer (uncased), matching the Hugging Face `tokenizers` config shipped with the model.
 
 export interface Encoding {
   ids: number[];

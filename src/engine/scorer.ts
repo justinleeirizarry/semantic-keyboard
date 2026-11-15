@@ -1,5 +1,4 @@
-// Asks the System One model a question: every option is scored in one batch, then a temperature-scaled softmax
-// over the options gives calibrated probabilities (temperatures from temps.json, one per question type).
+// Asks the model a question: scores every option, then a temperature-scaled softmax gives calibrated probabilities.
 import type { InferenceSession, Tensor as OrtTensor } from "onnxruntime-web";
 import type { WordPieceTokenizer } from "./tokenizer";
 
@@ -24,8 +23,7 @@ export class Scorer {
     return softmax(await this.logits(state, question, options, type));
   }
 
-  /** Temperature-scaled logits, one per option. Each option is scored on its own, so these can be cached per option
-   *  and a softmax over any subset gives the same answer as asking about that subset. */
+  /** Each option is scored independently, so logits can be cached and softmaxed over any subset. */
   async logits(state: string, question: string, options: string[], type: QuestionType = "choice"): Promise<number[]> {
     const text = `${state} ${question}`.trim();
     const encs = options.map((o) => this.tokenizer.encodePair(text, o));

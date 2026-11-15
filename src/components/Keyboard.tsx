@@ -17,7 +17,7 @@ const COMPUTER_KEYS: Record<string, number> = {
   a: 0, s: 1, d: 2, f: 3, g: 4, h: 5, j: 6, k: 7, l: 8, ";": 9, "'": 10,
   w: 100, e: 101, t: 103, y: 104, u: 105, o: 106, p: 107,
 };
-// What each working control does, in plain words (the rest of the PT-1's buttons are decoration here)
+// what each working control does (the PT-1's other buttons are decoration)
 const BUTTON_HINT: Record<string, string> = {
   clear: "Clear: start the words over (keeps your recorded tune)", reset: "Reset: start over completely, recorded tune too",
   del: "Delete: undo the last word", demo: "Demo: play a short phrase",
@@ -120,7 +120,6 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
                     title={BUTTON_HINT[id]} aria-disabled={BUTTON_HINT[id] ? undefined : true} />
                 ))}
               </div>
-              {/* printed names above the small buttons, as on the real PT-1 (Down / Up: arrows under the "tempo" label) */}
               <div className="button-labels" aria-hidden>
                 {BUTTON_PRINT.map(([id, text]) => (
                   <span key={id} className={`button-label ${id}-label ${id === "down" || id === "up" ? "arrow" : ""}`}>

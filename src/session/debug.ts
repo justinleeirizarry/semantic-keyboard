@@ -1,5 +1,4 @@
-// A read-only window into the session for the end-to-end tests (`window.__pt1`): the word chain, the step the keys
-// are waiting on, and the worker's latest answer.
+// Session state exposed on `window.__pt1` for the end-to-end tests.
 import type { Candidate, Decision } from "../engine/brain";
 
 export interface StepInfo { seq: number; source: string; candidates: Candidate[]; ms: number }

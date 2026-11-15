@@ -1,20 +1,18 @@
-// The keyboard's voice, one note per key press: a PT-1-style reed. A pulse wave (a little narrower than a square,
-// so thinner and more nasal), through a filter that opens bright on the attack and settles, with a slight vibrato
-// that comes in after the attack. A short room and a limiter round it off, so fast playing never clips.
+// The keyboard's voice: a reedy pulse wave through a decaying filter, with vibrato, a short room and a limiter.
 import { midi } from "./brain";
 
-const DUTY = 0.35;       // pulse width: 0.5 would be a square (buzzier), smaller is thinner and more nasal
-const BRIGHT = 9;        // filter start, as a multiple of the note's pitch: a bright, buzzy attack
-const SETTLE = 4;        // filter end, as a multiple of the pitch
-const Q = 2;             // a touch of resonance on the attack
-const VIBRATO = 0.006;   // vibrato depth, as a fraction of the pitch
-const SUSTAIN = 0.6;     // level held after the attack, as a fraction of the peak
-const RELEASE = 0.45;    // seconds after the attack the note starts to fade
-const FADE = 0.12;       // how quickly it fades (time constant, seconds)
-const ROOM = 0.08;       // how much of the room echo: just enough that notes aren't dry
+const DUTY = 0.35;       // pulse width (0.5 = square)
+const BRIGHT = 9;        // filter start, x note frequency
+const SETTLE = 4;        // filter end, x note frequency
+const Q = 2;
+const VIBRATO = 0.006;   // fraction of the pitch
+const SUSTAIN = 0.6;     // fraction of the peak
+const RELEASE = 0.45;    // seconds until the fade starts
+const FADE = 0.12;       // time constant, seconds
+const ROOM = 0.08;       // reverb wet level
 
 let ctx: AudioContext | null = null;
-let out: AudioNode | null = null;   // dry + room, through the limiter
+let out: AudioNode | null = null;
 let pulse: PeriodicWave | null = null;
 
 function chain(c: AudioContext): AudioNode {
@@ -23,7 +21,7 @@ function chain(c: AudioContext): AudioNode {
   limiter.attack.value = 0.003; limiter.release.value = 0.2;
   limiter.connect(c.destination);
 
-  // a short, soft room: decaying noise as the impulse response
+  // impulse response: decaying noise
   const len = Math.floor(c.sampleRate * 1.2), ir = c.createBuffer(2, len, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch);
@@ -41,7 +39,7 @@ export function playNote(note: string, volume: number) {
   ctx ??= new AudioContext();
   const c = ctx;
   out ??= chain(c);
-  if (!pulse) {   // the pulse wave, built from its harmonics
+  if (!pulse) {
     const n = 32, re = new Float32Array(n), im = new Float32Array(n);
     for (let k = 1; k < n; k++) im[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * DUTY);
     pulse = c.createPeriodicWave(re, im);
@@ -53,7 +51,7 @@ export function playNote(note: string, volume: number) {
   const lfo = c.createOscillator(), lfoDepth = c.createGain();
   lfo.frequency.value = 5.2;
   lfoDepth.gain.setValueAtTime(0, t);
-  lfoDepth.gain.linearRampToValueAtTime(f * VIBRATO, t + 0.25);   // vibrato fades in
+  lfoDepth.gain.linearRampToValueAtTime(f * VIBRATO, t + 0.25);
   lfo.connect(lfoDepth).connect(osc.frequency);
 
   const filter = c.createBiquadFilter();

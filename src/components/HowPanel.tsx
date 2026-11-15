@@ -1,7 +1,5 @@
-// The "What?" panel. Phones and tablets: a sheet that slides up over the keyboard (the page flow put it below the
-// chart, under the keyboard, where nobody saw it), with a dimmed strip above it that closes it. Desktop: a
-// full-height side panel, with the page and the keyboard pushed left (lg:pr on <main> and on the keyboard bar) so
-// nothing is covered.
+// The "What?" panel: a slide-up sheet on phones and tablets, a full-height side panel on desktop
+// (where lg:pr pushes the page and keyboard left, so nothing is covered).
 import HowItWorks, { type Explanation } from "./HowItWorks";
 import { PRESS } from "../lib/ui";
 
@@ -16,7 +14,7 @@ export default function HowPanel({ explain, onClose }: { explain: Explanation | 
                         lg:inset-x-auto lg:right-4 lg:top-4 lg:bottom-4 lg:max-h-none lg:w-[26rem] lg:rounded-xl lg:border
                         lg:p-6 lg:shadow-[0_8px_24px_-8px_rgb(31_30_36/0.18)] lg:slide-in-from-bottom-0 lg:slide-in-from-right-2"
              aria-label="How it works">
-        {/* the sheet's grab handle: a cue that it sits over the page (phones only) */}
+        {/* grab handle (phones only) */}
         <div aria-hidden className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-rule lg:hidden" />
         <div className="mb-5 flex shrink-0 items-center justify-between">
           <h2 className="section-label">how it works</h2>

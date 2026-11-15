@@ -39,7 +39,7 @@ export default function App() {
   useHeightVar(keyboardBox, "--kb-h");
   useEscape(showHow, closeHow);   // on phones the panel covers the keyboard
 
-  /** Any key press: a player's or One Key's stops the demo; a player's is recorded while Memory is on. */
+  /** Any press stops the demo; a player's press is recorded while Memory is on. */
   const press = (key: number, from: PressSource) => {
     if (from !== "demo") demo.cancel();
     if (from === "player") {
@@ -49,8 +49,7 @@ export default function App() {
     session.press(key, from);
   };
 
-  /** One Key: play the recorded tune's next note. The words are picked afresh, so the tune comes back with new words
-   *  (and, from its third note, echoes of the moves the words made the first time). */
+  /** One Key: play the recorded tune's next note, with freshly picked words. */
   const playTuneNote = () => {
     const n = tune.next();
     if (!n) return say("no tune yet: press Memory, play a few notes, press Memory again", true);
@@ -87,10 +86,9 @@ export default function App() {
     : !status.lexicon ? "loading words…" : !status.model ? "loading model… (playing by similarity)" : "model ready";
 
   return (
-    // the keyboard is fixed to the bottom of the window; --kb-h (its measured height) keeps content out from under it
+    // the keyboard is fixed to the bottom; --kb-h (its measured height) keeps content clear of it
     <div className="min-h-screen bg-background font-satoshi" style={{ paddingBottom: "calc(var(--kb-h, 300px) + 1rem)" }}>
       <main ref={mainBox} className={`transition-[padding] duration-200 ${EASE} ${showHow ? "lg:pr-[28rem]" : ""}`}>
-      {/* top bar: the name, set small like the PT-1's own printed logo, and the controls */}
       <header className="relative z-40 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 sm:px-6 pt-4 sm:pt-5">
         <div className="flex items-center gap-2.5">
           <StatusLight text={statusText} error={!!status.error} ready={status.model} />
@@ -121,18 +119,16 @@ export default function App() {
         </div>
       </header>
 
-      {/* the stage: the word you just played is the one big thing on the page */}
       <div className={`sticky top-0 z-30 bg-background px-4 transition-[padding,border-color] duration-200 ${EASE} border-b
                        ${isScrolled ? "py-2 border-rule" : "pt-5 pb-2 sm:pt-9 border-transparent"}`}>
-        {/* wide screens, panel closed: the chart switch sits just right of the word */}
+        {/* wide screens, panel closed: the chart switch sits beside the word */}
         <WordDisplay current={s.history.at(-1) ?? null} compact={isScrolled} modeName={s.mapping === "relational" ? "Melody" : "Pitch"}
                      modeText={MODE_TEXT[s.mapping]} showMode={s.modeJustChanged}
                      choices={s.showChoices ? s.explain?.decision.alternatives : undefined}
                      beside={showChart && !showHow ? chartSwitch : undefined} />
       </div>
       {showChart && (
-        // narrow screens, or with the "What?" panel open (the page is narrower then, and a long word would push the
-        // switch past the panel's edge): the switch on its own line above the chart
+        // narrow screens or panel open: the switch gets its own line, so a long word can't push it under the panel
         <div className={`w-full flex justify-center px-4 ${showHow ? "" : "lg:hidden"}`}>
           <div className="w-full max-w-[820px] flex justify-center">{chartSwitch}</div>
         </div>

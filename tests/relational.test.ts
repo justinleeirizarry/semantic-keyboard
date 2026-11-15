@@ -1,5 +1,4 @@
-// Relational mode: candidates come from calibrated similarity bands (never the synonym zone), and the direction of
-// the step tilts the choice -- rising steps pick words that move up in pitch and brightness, falling steps down.
+// Relational mode: candidates come from similarity bands (never synonyms); the step's direction tilts the choice.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Lexicon } from "../src/engine/lexicon";

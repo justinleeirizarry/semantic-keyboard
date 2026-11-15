@@ -1,4 +1,4 @@
-// Whether the window is phone-width (the charts draw a narrower, simpler version there).
+// Whether the window is phone-width.
 import { useEffect, useState } from "react";
 
 const QUERY = "(max-width: 640px)";

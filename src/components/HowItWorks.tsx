@@ -1,6 +1,4 @@
-// "How it works": for the last key press, a plain-words story of what the keyboard looked for, a picture of the
-// words it could have played around the previous word (closer = more similar, higher = brighter), and the numbers
-// for anyone curious.
+// "How it works" panel: the story of the last press, a map of its candidates, and the numbers.
 import { placeLabels, textWidth, type Box } from "../lib/labels";
 import { BANDS, echoScore, keyScore, poolFor, stepScore, type Band, type Candidate, type Decision, type Settings } from "../engine/brain";
 import { keyPlace, ordinal } from "../lib/words";
@@ -45,23 +43,20 @@ function rowsFor(x: Explanation): Row[] {
 const matchWords = (m: number) => (m >= 0.8 ? "almost exactly the same move" : m >= 0.6 ? "much the same move" : "a similar move");
 const andList = (xs: string[]) => xs.join(" and ");
 
-// One type scale for the whole panel: a 17px lead, 14px body, 12px section headings and captions.
+// type scale: 17px lead, 14px body, 12px headings and captions
 const HEADING = "text-xs font-semibold text-muted-foreground";
 
-/** A word, quoted and in ink, as the story names it. */
 function W({ children }: { children: string }) {
   return <b className="font-semibold text-foreground">"{children}"</b>;
 }
 
-/** What happened after the press, in the order it happened: gather, ask the model, weigh, pick. Numbered, because
- *  it is a real sequence, and with this press's own numbers, so it reads as the work it is. */
+/** The press as numbered steps (gather, ask the model, weigh, pick), with this press's numbers. */
 function Steps({ x, best }: { x: Explanation; best: Row[] }) {
   const step = x.decision.step, echo = x.decision.echo, lastWord = x.chain.at(-1)!;
   const byModel = best.some((r) => r.share !== null);
   const fav = byModel ? [...best].sort((a, b) => (b.share ?? 0) - (a.share ?? 0))[0] : null;
   const rank = best.findIndex((r) => r.c.word === x.decision.word) + 1;
-  // the model's favourite can lose on the weighing (a bright word after a move to the left, say): say so, or the
-  // top picks below would seem to contradict step 2
+  // the model's favourite can lose on the weighing: say so, or the top picks would seem to contradict step 2
   const pushedOut = !!fav && fav.c.word !== x.decision.word && best.indexOf(fav) >= 3;
   // ...or just move another word ahead of it (still in the top picks)
   const overtaken = !!fav && !pushedOut && best[0] !== fav;
@@ -71,8 +66,7 @@ function Steps({ x, best }: { x: Explanation; best: Row[] }) {
     : <>It gathered the {best.length} words closest in meaning to <W>{lastWord}</W>.</>;
   const ask = fav ? <>It asked its language model which of them should come next. Its favourite was <W>{fav.c.word}</W> ({Math.round(fav.share! * 100)}%).</>
     : <>You played before its language model had finished, so it went by closeness of meaning alone.</>;
-  // step 3: what the model's answer was weighed against. A repeated note has no direction, so then only the tone
-  // slider counts (and with it centred, nothing does)
+  // step 3: a repeated note has no direction, so only the tone slider counts (nothing, when it's centred)
   const sameKey = !!step && step.semitones === 0;
   const lean = toneLean && <>your tone slider, which leans {toneLean}</>;
   const weigh = sameKey
@@ -120,7 +114,6 @@ function Story({ x, best }: { x: Explanation; best: Row[] }) {
             You repeated a <b className="font-semibold">{echo.length + 1}-note pattern</b> from earlier in your tune.
           </p>
           <p className="text-sm leading-relaxed text-muted-foreground text-pretty" data-testid="echo">
-            {/* the earlier move it repeats, in green: the same "repeats X → Y" the caption shows */}
             Back then, <b className="font-semibold text-accent">"{echo.from[0]}"</b> went to <b className="font-semibold text-accent">"{echo.from[1]}"</b>
             {echo.towards.length > 0 && <>: {andList(echo.towards)}</>}. So it aimed for {matchWords(echo.match)} from <b className="font-semibold text-foreground">"{lastWord}"</b>.
           </p>
@@ -140,7 +133,6 @@ function Story({ x, best }: { x: Explanation; best: Row[] }) {
   );
 }
 
-/** The top picks, best first (a real ranking, so it's numbered), with the word that played marked. */
 function Picks({ x, best }: { x: Explanation; best: Row[] }) {
   const top = best.slice(0, 3);
   const played = best.find((r) => r.c.word === x.decision.word);
@@ -160,8 +152,7 @@ function Picks({ x, best }: { x: Explanation; best: Row[] }) {
             <li key={r.c.word} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-baseline gap-x-2 border-b border-rule py-1.5 last:border-b-0">
               <span className="text-xs tabular-nums text-muted-foreground">{best.indexOf(r) + 1}</span>
               <span className={`truncate text-[15px] ${isPlayed ? "font-semibold text-foreground" : "text-foreground"}`}>
-                {/* the word that played: an orange dot before it, as in History and the numbers table (a blank one keeps
-                    the other words aligned); "played" is there for screen readers */}
+                {/* orange dot marks the played word; a blank one keeps the rest aligned */}
                 <span aria-hidden className={`mr-1.5 inline-block size-1.5 rounded-full align-middle ${isPlayed ? "bg-(--current)" : ""}`} />
                 <span data-testid={isPlayed ? "played-pick" : undefined}>{r.c.word}</span>
                 {isPlayed && <span className="sr-only"> (played)</span>}
@@ -182,7 +173,7 @@ function Picks({ x, best }: { x: Explanation; best: Row[] }) {
   );
 }
 
-/** The previous word in the middle, the candidates around it: distance = how different, up = brighter, down = darker. */
+/** Candidates around the previous word: distance = how different, up = brighter, down = darker. */
 function Rings({ x, rows }: { x: Explanation; rows: Row[] }) {
   const S = 380, C = S / 2, CY = C - 20, step = x.decision.step;
   const radius = (c: Candidate) => {
@@ -201,9 +192,7 @@ function Rings({ x, rows }: { x: Explanation; rows: Row[] }) {
              cx: Math.max(30, Math.min(S - 30, C + side * rr * Math.cos(phi))),
              cy: Math.max(26, Math.min(S - 62, CY - rr * Math.sin(phi))) };
   });
-  // Label the played word, then the best few, each around its dot (above, below, right or left) clear of every
-  // other label, every dot, the centre word and the ring names; one that finds no room is left unlabelled, except
-  // the played word and the top pick (order[0..1]: the played word first, then the best by score), which always get one.
+  // label the played word and top pick always, then the best few where there's room clear of labels, dots and ring names
   const prev = x.chain.at(-1) ?? "";
   const taken: Box[] = [{ l: C - textWidth(prev, 12) / 2, r: C + textWidth(prev, 12) / 2, t: CY + 5, b: CY + 20 },   // the centre word
                         { l: C - 30, r: C + 30, t: 0, b: 16 }, { l: C - 30, r: C + 30, t: S - 56, b: S - 40 }];   // brighter / darker
@@ -239,7 +228,6 @@ function Rings({ x, rows }: { x: Explanation; rows: Row[] }) {
               stroke="var(--background)" strokeWidth={4} strokeLinejoin="round" paintOrder="stroke"
               fill={d.chosen ? "var(--foreground)" : "var(--muted-foreground)"}>{d.r.c.word}</text>
       ))}
-      {/* the previous word, the last step of your tune: green, as on the line chart */}
       <circle cx={C} cy={CY} r={4} fill="var(--accent)" />
       <text x={C} y={CY + 16} textAnchor="middle" fontSize="12" fontWeight={600} fill="var(--foreground)"
             stroke="var(--background)" strokeWidth={4} strokeLinejoin="round" paintOrder="stroke">{x.chain.at(-1)}</text>
@@ -288,7 +276,6 @@ function Numbers({ x, rows }: { x: Explanation; rows: Row[] }) {
             {shown.map(({ c, total, share }) => (
               <tr key={c.word} className={`border-b border-rule/60 last:border-b-0 ${c.word === x.decision.word ? "font-semibold" : ""}`}>
                 <td className="py-1">
-                  {/* the word that played: an orange dot, as everywhere else (a blank one keeps the other words aligned) */}
                   <span aria-hidden className={`mr-1.5 inline-block size-1.5 rounded-full align-middle ${c.word === x.decision.word ? "bg-(--current)" : ""}`} />
                   {c.word}
                 </td>

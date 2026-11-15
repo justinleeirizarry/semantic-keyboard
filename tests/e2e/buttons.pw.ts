@@ -1,6 +1,4 @@
-// The PT-1's other buttons, played by an agent: Memory records a tune and One Key replays it with new words (which
-// echo the moves the words made before), Select steps through a key's likeliest words, Down / Up set the demo's
-// tempo, and Reset clears the recorded tune as well as the words.
+// The PT-1's other buttons: Memory / One Key, Select, Down / Up tempo, and Reset.
 import { expect, test, type Page } from "@playwright/test";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });

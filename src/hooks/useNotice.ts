@@ -1,4 +1,4 @@
-// A message beside the status (recording, replay, tempo). A passing one clears itself after NOTICE_MS.
+// A message beside the status; passing ones clear after NOTICE_MS.
 import { useCallback, useRef, useState } from "react";
 
 const NOTICE_MS = 2500;

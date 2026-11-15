@@ -1,5 +1,4 @@
-// The short line under each word in the history: what the move did ("5 keys right · medium move"), where the key
-// sits (Pitch mode), and whether the word repeated an earlier move or came from the recorded tune.
+// The short line under each history word, e.g. "5 keys right · medium move".
 import type { Band, Decision } from "../engine/brain";
 import type { PressSource } from "./session";
 import { keyPlace } from "../lib/words";

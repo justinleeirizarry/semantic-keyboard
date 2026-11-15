@@ -1,7 +1,5 @@
-// The word map: your words placed on two named directions -- dark to bright (up) and calm to energetic (right) --
-// the same axes for every player, so the path of words has a shape you can see. When you repeat a motif, the
-// keyboard replays its moves (an "echo"): each original step and its echoes are drawn as arrows in their own
-// colour, so a repeated shape shows as matching arrows. Hovering a word shows the note it was played on.
+// The word map: words placed by dark→bright (up) and calm→energetic (right); echoed moves
+// are drawn as matching coloured arrows.
 import { useEffect, useState } from "react";
 import type { ContourPoint } from "./ContourChart";
 import { placeLabels, type Box } from "../lib/labels";
@@ -14,9 +12,8 @@ export interface MapPoint extends ContourPoint {
 
 const WIDE = { W: 820, SHOWN: 12 }, NARROW = { W: 420, SHOWN: 8 };
 const H_DEFAULT = 220, PAD_X = 78, PAD_TOP = 30, PAD_BOTTOM = 30;
-const RANGE = 1.6;   // positions are in rating standard deviations; 90% of words sit within +-1.3 (fixed for everyone)
-// repeated moves: two colours x two line styles, so orange only ever means "the word just played", and the four
-// stay apart for colour-blind players too
+const RANGE = 1.6;   // in rating standard deviations, fixed for everyone
+// repeated moves: two colours x two line styles, so orange only ever means "just played" and colour-blind players can tell them apart
 const MOTIF_STYLES = [{ c: "var(--accent)", dash: undefined }, { c: "var(--foreground)", dash: undefined },
                       { c: "var(--accent)", dash: "7 5" }, { c: "var(--foreground)", dash: "7 5" }];
 const AXES = { x: { dim: "arousal", lo: "calm", hi: "energetic" }, y: { dim: "brightness", lo: "dark", hi: "bright" } };
@@ -49,7 +46,7 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
 
   // each remembered step gets a line style (in order of first echo, so the first is always solid green); its echoes share it
   const remembered = [...new Set(points.filter((p) => p.echoOf !== undefined).map((p) => p.echoOf!))];
-  const colour = (step: number) => remembered.indexOf(step) % MOTIF_STYLES.length;   // index into MOTIF_STYLES
+  const colour = (step: number) => remembered.indexOf(step) % MOTIF_STYLES.length;
   const segColour = new Map<number, number>();   // step i -> i+1 drawn in a motif colour (originals and echoes)
   for (const { p, i } of shown) {
     if (p.echoOf === undefined) continue;
@@ -63,15 +60,13 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
     return { x1: a.x, y1: a.y, x2: a.x + dx * t, y2: a.y + dy * t };
   };
 
-  // labels: the newest word first, then the echoes, then the rest newest first; each above its dot, else below,
-  // right or left, clear of every other label, every dot and the axis names; else none (hover shows the word)
+  // labels: newest, then echoes, then the rest; each tries above, below, right, left of its dot, else none (hover shows it)
   const order = [...shown].sort((a, b) => Number(b.i === last) - Number(a.i === last)
     || Number(b.p.echoOf !== undefined) - Number(a.p.echoOf !== undefined) || b.i - a.i);
   const midY = (PAD_TOP + H - PAD_BOTTOM) / 2;
   const boxes: { x: number; y: number; w: number }[] = [   // the axis names, so words don't land on them
     { x: W / 2, y: PAD_TOP - 14, w: AXES.y.hi.length * 6 + 8 }, { x: W / 2, y: H - PAD_BOTTOM + 18, w: AXES.y.lo.length * 6 + 8 },
   ];
-  // the axis names are taken: bright / dark above and below the plot, calm / energetic either side
   const sideW = (t: string) => t.length * 6.2 + 6;
   const taken: Box[] = [
     ...boxes.map((b) => ({ l: b.x - b.w / 2, r: b.x + b.w / 2, t: b.y - 11, b: b.y + 3 })),
@@ -114,7 +109,6 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
               </marker>
             ))}
           </defs>
-          {/* the axes: what each direction means */}
           <line x1={PAD_X} x2={W - PAD_X} y1={midY} y2={midY} stroke="var(--rule)" />
           <line x1={W / 2} x2={W / 2} y1={PAD_TOP} y2={H - PAD_BOTTOM} stroke="var(--rule)" />
           <text x={W / 2} y={PAD_TOP - 14} textAnchor="middle" fontSize="11" fill="var(--muted-foreground)">{AXES.y.hi}</text>
@@ -122,7 +116,7 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
           <text x={PAD_X - 12} y={midY + 4} textAnchor="end" fontSize="11" fill="var(--muted-foreground)">{AXES.x.lo}</text>
           <text x={W - PAD_X + 12} y={midY + 4} textAnchor="start" fontSize="11" fill="var(--muted-foreground)">{AXES.x.hi}</text>
 
-          {/* the path: plain steps first, faded with age; motif steps on top, as arrows in their colour */}
+          {/* plain steps first, faded with age; motif arrows on top */}
           {shown.slice(1).map(({ i }) => {
             const a = at.get(i - 1), b = at.get(i);
             if (!a || !b || segColour.has(i - 1)) return null;
@@ -151,7 +145,6 @@ export default function WordMap({ points, dims, height }: { points: MapPoint[]; 
               </g>
             );
           })}
-          {/* hit targets, bigger than the dots */}
           {shown.map(({ i }) => {
             const c = at.get(i)!;
             return <circle key={`h${i}`} cx={c.x} cy={c.y} r={14} fill="transparent" onMouseEnter={() => setHover(i)} />;

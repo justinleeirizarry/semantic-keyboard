@@ -1,10 +1,8 @@
-// The playable words: per-word ratings (1-9 on each dimension) and unit-length word vectors (ConceptNet Numberbatch),
-// for finding candidates (nearest neighbours) and steering them (pitch, brightness, ...).
+// The playable words: ratings (1-9 per dimension) and unit-length word vectors.
 
 export interface RatingsJson { dims: string[]; words: Record<string, (number | null)[]> }
 export interface VectorsJson { dim: number; dtype: "float16"; words: string[] }
-/** Each word's position along a few named directions (brightness, warmth, energy, weight, mood), learned from the
- *  ratings; float32, words x dims, same word order as the vectors. A step's "move" is the difference of positions. */
+/** Positions along named directions learned from the ratings: float32, words x dims, in vector word order. */
 export interface DirectionsJson { dims: string[]; labels: Record<string, [string, string]>; dtype: "float32"; count: number }
 
 /** IEEE 754 half -> float. */
@@ -22,7 +20,6 @@ export class Lexicon {
   private ratings: (number | null)[][];
   private vecs: Float32Array;
   readonly dim: number;
-  /** Named directions, or null when the bundle has none (echoes are then off). */
   readonly directions: { dims: string[]; labels: Record<string, [string, string]>; pos: Float32Array } | null;
 
   constructor(ratings: RatingsJson, vectors: VectorsJson, vectorData: ArrayBuffer,
@@ -41,7 +38,6 @@ export class Lexicon {
       ? { dims: directions.meta.dims, labels: directions.meta.labels, pos } : null;
   }
 
-  /** A word's position along the named directions (empty when there are none). */
   position(word: string | number): number[] {
     const d = this.directions, i = typeof word === "number" ? word : this.index.get(word);
     if (!d || i === undefined) return [];
@@ -49,7 +45,6 @@ export class Lexicon {
     return Array.from(d.pos.subarray(i * n, i * n + n));
   }
 
-  /** The move from word a to word b along the named directions (empty when there are none). */
   move(a: number, b: number): number[] {
     const d = this.directions;
     if (!d) return [];
@@ -64,7 +59,7 @@ export class Lexicon {
     return r ?? 5;
   }
 
-  /** Cosine similarity of word i to every word (vectors are unit length). */
+  /** Cosine similarity of word i to every word. */
   similarities(i: number): Float32Array {
     const d = this.dim, sims = new Float32Array(this.words.length), v = this.vecs;
     const off = i * d;
@@ -77,7 +72,6 @@ export class Lexicon {
     return sims;
   }
 
-  /** The k most similar words to `word`, skipping `exclude`. */
   neighbours(word: string, k: number, exclude: (w: string) => boolean = () => false): { word: string; sim: number }[] {
     const i = this.index.get(word);
     if (i === undefined) return [];

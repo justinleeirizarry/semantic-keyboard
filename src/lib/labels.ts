@@ -1,13 +1,11 @@
-// Label placement for the word charts: each label tries above its dot, then below, right and left, and takes the
-// first spot clear of every label placed so far, every dot and anything else marked as taken (axis names, ring
-// names). Items go in priority order; one that finds no room gets none (its chart shows the word on hover),
-// except an item marked `always` (the word just played), which takes the least crowded spot instead.
+// Chart label placement: try above, below, right, left; first clear spot wins. Items without room get no label,
+// except `always` items, which take the least crowded spot.
 
 export interface Spot { x: number; y: number; anchor: "middle" | "start" | "end" }
 export interface Box { l: number; r: number; t: number; b: number }
 export interface Dot { x: number; y: number; r: number }
 
-/** Roughly how wide a word is at this font size (the charts' sans-serif runs about 0.58em a letter). */
+/** Approximate text width (~0.58em per letter). */
 export const textWidth = (text: string, fontSize: number) => text.length * fontSize * 0.58 + 4;
 
 export function placeLabels<K>(items: { key: K; x: number; y: number; text: string; fontSize: number; always?: boolean }[],

@@ -1,6 +1,5 @@
-// An agent plays musical patterns and checks that the shape of the melody shapes the word path:
-// repeated notes stay close, octave leaps go far, a rising scale lifts the words, and relational mode avoids the
-// synonym zone that absolute mode (nearest neighbours) falls into.
+// Plays musical patterns and checks the melody shapes the word path: repeats stay close, leaps go far,
+// rising scales lift the words, and relational mode avoids the synonyms absolute mode falls into.
 import { expect, test, type Page } from "@playwright/test";
 
 interface Played { word: string; sim: number; band?: string; pitch: number; brightness: number; source: string }
@@ -31,7 +30,7 @@ test("the melody's shape shapes the word path", async ({ page }) => {
   await page.getByRole("button", { name: "White key 1", exact: true }).click();          // C4
   await page.waitForFunction(() => window.__pt1?.step?.seq === window.__pt1?.seq);
   await page.getByRole("button", { name: "White key 4", exact: true }).click();          // F4
-  await page.getByRole("button", { name: "History", exact: true }).click();              // the history is a chart view
+  await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.getByTestId("step-tag").first()).toHaveText("5 keys right · medium move");
 
   const white = (i: number) => `White key ${i}`;

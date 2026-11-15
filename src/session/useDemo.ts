@@ -1,7 +1,7 @@
-// Demo: the idea in nine notes, a note per beat at the current tempo (Down / Up change the tempo).
+// Demo: nine notes, one per beat at the current tempo.
 import { useCallback, useRef } from "react";
 
-// Small steps stay close, a leap jumps away, a falling run darkens, a leap down lands somewhere new. White-key indices.
+// White-key indices: small steps, a leap, a falling run, a leap down.
 const DEMO = [4, 4, 5, 4, 12, 11, 10, 9, 1];
 export const TEMPO = { min: 60, max: 180, step: 10, start: 100 };   // beats per minute
 
@@ -11,7 +11,6 @@ export function useDemo() {
 
   const cancel = useCallback(() => { run.current++; }, []);
 
-  /** Start over and play the phrase; stops as soon as anything else cancels it. */
   const play = useCallback(async (clear: () => void, press: (key: number) => void) => {
     const mine = ++run.current;
     clear();
@@ -28,7 +27,6 @@ export function useDemo() {
     }
   }, []);
 
-  /** Change the tempo by `by` beats per minute, within limits; returns the new tempo. */
   const changeTempo = useCallback((by: number) => {
     tempo.current = Math.min(TEMPO.max, Math.max(TEMPO.min, tempo.current + by));
     return tempo.current;

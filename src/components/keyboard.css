@@ -369,8 +369,7 @@
     0 -1px 0.5px #e2e2e2;
 }
 
-/* printed names above the small buttons, as on the real PT-1: the name, then a small square dot just over the
-   button; under the boxed "tempo" label, Down and Up get white arrows in small dark squares */
+/* printed names above the small buttons, as on the real PT-1 */
 .button-labels {
   position: absolute;
   top: 9px;

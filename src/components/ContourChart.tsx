@@ -1,23 +1,17 @@
-// Your melody and your words, side by side: one line for the notes you played (how high each note is), one for the
-// words it chose (their tone, dark to bright). In Melody mode the two lines share a shape; in Pitch mode each word
-// sits at its key's fixed height. The words are the story (accent line, labelled); the notes are context (faint,
-// dashed). Hovering a column shows that step in full.
+// Notes played (faint, dashed) beside the words' tone (accent line); hovering a column shows that step.
 import { useEffect, useState } from "react";
 import { useNarrow } from "../hooks/useNarrow";
 
 export interface ContourPoint { note: string; midi: number; word: string; tone: number }  // tone 1 (dark) .. 9 (bright)
 
-// Wide screens show the last 10 notes; phones the last 6, drawn smaller so the text stays readable.
+// wide screens show the last 10 notes, phones the last 6
 const WIDE = { W: 820, SHOWN: 10 }, NARROW = { W: 420, SHOWN: 6 };
 const H_DEFAULT = 170, PAD_TOP = 24;
 const PAD_BOTTOM = 46;   // room under the lowest word for its label, clear of the note names along the bottom
 const LOW_NOTE = 60, HIGH_NOTE = 90;   // C4 .. F#6, the keyboard's range
 const toneWord = (t: number) => (t < 3.5 ? "dark" : t < 6.5 ? "middle" : "bright");
 
-/** `height` (px, legend included) fits the chart to the space it is given; the drawing keeps its text size and
- *  stretches vertically to fill it. Without it the chart keeps its default shape. */
-/** The line is centred and spaced out to fill the width as it grows, with the bright/dark labels beside where it
- *  starts and the key underneath. */
+/** `height` (px, legend included) stretches the drawing vertically; text size stays fixed. */
 export default function ContourChart({ points, height }: { points: ContourPoint[]; height?: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const { W, SHOWN } = useNarrow() ? NARROW : WIDE;
@@ -66,7 +60,6 @@ export default function ContourChart({ points, height }: { points: ContourPoint[
       <div ref={setBox} className={height ? "min-h-0 flex-1" : undefined}>
         <svg viewBox={`0 0 ${W} ${H}`} className={height ? "block size-full overflow-visible" : "block w-full h-auto overflow-visible"} role="img" onMouseLeave={() => setHover(null)}
              aria-label={`Your notes and your words: ${pts.map((p) => `${p.note} ${p.word}`).join(", ")}`}>
-          {/* axis: what up and down mean, and the notes along the bottom */}
           <text x={x(0) - 44} y={y(1) + 4} textAnchor="end" fontSize="11" fill="var(--muted-foreground)">{W < 600 ? "bright" : "high · bright"}</text>
           <text x={x(0) - 44} y={y(0) + 4} textAnchor="end" fontSize="11" fill="var(--muted-foreground)">{W < 600 ? "dark" : "low · dark"}</text>
           <line x1={x(0) - 20} x2={x(last) + 20} y1={y(0.5)} y2={y(0.5)} stroke="var(--rule)" strokeWidth={1} />
@@ -76,17 +69,14 @@ export default function ContourChart({ points, height }: { points: ContourPoint[
           ))}
           {h !== null && <line x1={x(h)} x2={x(h)} y1={PAD_TOP - 8} y2={H - PAD_BOTTOM + 6} stroke="var(--rule)" strokeWidth={1} />}
 
-          {/* your notes: context */}
           <polyline points={line((p) => noteY(p.midi))} fill="none" stroke="var(--faint)" strokeWidth={1.5}
                     strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />
           {pts.map((p, i) => (
             <circle key={`n${i}`} cx={x(i)} cy={noteY(p.midi)} r={3} fill="var(--faint)" stroke="var(--background)" strokeWidth={2} />
           ))}
 
-          {/* your words: the story */}
           <polyline points={line((p) => wordY(p.tone))} fill="none" stroke="var(--accent)" strokeWidth={2}
                     strokeLinejoin="round" strokeLinecap="round" />
-          {/* the move into the word just played, in the "now" colour */}
           {last > 0 && (
             <line x1={x(last - 1)} y1={wordY(pts[last - 1].tone)} x2={x(last)} y2={wordY(pts[last].tone)}
                   stroke="var(--current)" strokeWidth={2.5} strokeLinecap="round" />
@@ -102,7 +92,7 @@ export default function ContourChart({ points, height }: { points: ContourPoint[
             </g>
           ))}
 
-          {/* hit targets: the whole column, wider than any mark */}
+          {/* hit targets: the whole column */}
           {pts.map((_, i) => (
             <rect key={`hit${i}`} x={x(i) - step / 2} y={0} width={step} height={H} fill="transparent"
                   onMouseEnter={() => setHover(i)} />

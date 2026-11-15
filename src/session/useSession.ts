@@ -1,4 +1,4 @@
-// The session as React sees it: one Session for the page's lifetime, its worker, and the state the page renders.
+// React binding for Session: one per page, plus the state the page renders.
 import { useEffect, useState } from "react";
 import type { Mapping } from "../engine/brain";
 import type { Explanation } from "../components/HowItWorks";
@@ -10,13 +10,13 @@ const MODEL_BASE = import.meta.env.VITE_MODEL_BASE ?? "/model/";
 
 export function useSession() {
   const [status, setStatus] = useState({ lexicon: false, model: false, error: "" });
-  const [dims, setDims] = useState<string[] | null>(null);   // the named directions, when the bundle has them
+  const [dims, setDims] = useState<string[] | null>(null);
   const [history, setHistory] = useState<PlayedNote[]>([]);
   const [contour, setContour] = useState<MapPoint[]>([]);
   const [lastKey, setLastKey] = useState<number | null>(null);
   const [explain, setExplain] = useState<Explanation | null>(null);
-  const [showChoices, setShowChoices] = useState(false);     // Select was pressed for the current note: list its words
-  const [modeJustChanged, setModeJustChanged] = useState(false);   // show the new mode's rule until the next note
+  const [showChoices, setShowChoices] = useState(false);
+  const [modeJustChanged, setModeJustChanged] = useState(false);   // until the next note
 
   const [session] = useState(() => new Session({
     ready: (part, d) => { setStatus((s) => ({ ...s, [part]: true })); if (d) setDims(d); },

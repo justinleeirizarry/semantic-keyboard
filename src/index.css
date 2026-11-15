@@ -8,12 +8,9 @@
   font-display: swap;
 }
 
-/* Light only, whatever the system setting. Every colour is taken from the PT-1 itself:
-   ink = its black keys, warm greys = its printed labels, accent = its blue "clear" button,
-   ready/loading = its mint "demo" and orange "reset" buttons. */
+/* Light only. Colours are taken from the PT-1 itself. */
 :root {
   color-scheme: light;
-  /* TRIAL (branch palette-green-orange): cream / forest green / burnt orange / ink. Contrast on the cream noted. */
   --background: #e9e1cf;        /* warm cream */
   --foreground: #1c1b1a;        /* ink, 13.2:1 */
   --muted-foreground: #5f584f;  /* 5.4:1 */
@@ -59,8 +56,7 @@ body {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-/* The key the next step is measured from (Melody mode counts the distance from it): a small blue dot near the
-   front of the key, laid over the PT-1 drawing without changing it. */
+/* The key the next step is measured from: a small dot over the PT-1 drawing. */
 .casio .key.last-key { position: relative; }
 .casio .key.last-key::after {
   content: "";

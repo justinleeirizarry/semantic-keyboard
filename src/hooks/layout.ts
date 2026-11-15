@@ -1,7 +1,7 @@
-// Page layout that depends on measured sizes: the fixed keyboard at the bottom, the chart above it, the side panel.
+// Layout hooks driven by measured sizes.
 import { useEffect, useState, type RefObject } from "react";
 
-/** With the "What?" panel open the keyboard moves left beside it; if it no longer fits there, shrink it a little. */
+/** With the panel open the keyboard sits beside it, shrinking if it doesn't fit. */
 export function useKeyboardScale(panelOpen: boolean) {
   const [scale, setScale] = useState(1);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function useKeyboardScale(panelOpen: boolean) {
   return scale;
 }
 
-/** Publish an element's height as a CSS variable on the page (the fixed keyboard's, so content can leave room). */
+/** Publish an element's height as a CSS variable on the page. */
 export function useHeightVar(box: RefObject<HTMLElement | null>, name: string) {
   useEffect(() => {
     const el = box.current;
@@ -29,7 +29,7 @@ export function useHeightVar(box: RefObject<HTMLElement | null>, name: string) {
   }, [box, name]);
 }
 
-/** Whether the page has scrolled. Shrinking the stage changes the page height, so two thresholds avoid flicker. */
+/** Whether the page has scrolled. Two thresholds avoid flicker, since shrinking the stage changes page height. */
 export function useScrolled() {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -40,7 +40,6 @@ export function useScrolled() {
   return scrolled;
 }
 
-/** Call `onEscape` when Escape is pressed, while `active`. */
 export function useEscape(active: boolean, onEscape: () => void) {
   useEffect(() => {
     if (!active) return;
@@ -50,10 +49,7 @@ export function useEscape(active: boolean, onEscape: () => void) {
   }, [active, onEscape]);
 }
 
-/** Fit the chart to the space between its top edge and the keyboard, so nothing runs under the keyboard at any window
- *  size. Measured with the page at rest (not while the sticky word bar is compacted by scrolling). Re-measures when
- *  `layout` changes (panel opened, view switched). Undefined on phones: they scroll anyway, so the chart keeps its own
- *  shape. */
+/** Chart height that fits above the keyboard, measured at rest (not while scrolled). Undefined on phones. */
 export function useChartHeight(chart: RefObject<HTMLElement | null>, keyboard: RefObject<HTMLElement | null>,
                                page: RefObject<HTMLElement | null>, shown: boolean, layout: string) {
   const [height, setHeight] = useState<number | undefined>(undefined);
