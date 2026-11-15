@@ -8,12 +8,12 @@
 // Tuning (pt1-system-one/tools/experiment_offsets3.py): the 16 best-matching of the 60 nearest words in the band,
 // score = model log-probability within those 16 + 5 x move match. Move match 0.71 on single steps, 0.68-0.69 over
 // whole 3-4 note motifs, with about as many association-linked words as a normal step.
-import { BANDS, bandFor, excluder, midi, type Candidate, type EchoPlan } from "./brain";
+import { BANDS, bandFor, candidate, excluder, midi, type Candidate, type EchoPlan } from "./brain";
 import type { Lexicon } from "./lexicon";
 
-export const ECHO_POOL = 60;       // nearest words in the step's band to consider
+const ECHO_POOL = 60;       // nearest words in the step's band to consider
 export const ECHO_K = 16;          // best-matching moves handed to the model (8 = shape over sense; tune by ear)
-export const MIN_MOTIF = 2;        // intervals that must repeat (one interval alone repeats all the time)
+const MIN_MOTIF = 2;        // intervals that must repeat (one interval alone repeats all the time)
 const MAX_MOTIF = 8;               // longer repeats count as this long (keeps the search cheap)
 const MIN_MOVE = 0.2;              // a remembered move smaller than this (in rating standard deviations) has no shape
 export const MIN_MATCH = 0.5;      // only words that match the move at least this well can echo; none -> a normal step
@@ -96,8 +96,7 @@ export function echoPlans(lex: Lexicon, chain: string[], played: string[], notes
         id = groups.size;
         towards.set(at, describeMove(lex, move));
         for (const { j, match } of top)
-          candidates.push({ word: lex.words[j], sim: s[j], p: null, band, group: id, match,
-                            pitch: lex.rating(j, "pitch"), brightness: lex.rating(j, "brightness") });
+          candidates.push(candidate(lex, j, s[j], { band, group: id, match }));
       }
     }
     groups.set(at, id);

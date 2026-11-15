@@ -26,7 +26,7 @@ export type FromWorker =
   | { type: "ready"; part: "lexicon" | "model"; ms: number; dims?: string[]; threads?: number }   // dims: the named directions, if any
   | { type: "error"; message: string }
   | { type: "step"; seq: number; chain: string[]; source: "start" | "fallback" | "model";
-      decisions: ReturnType<typeof decide>; candidates: Candidate[]; ms: number;
+      decisions: Record<number, Decision>; candidates: Candidate[]; ms: number;
       last?: { pitch: number; brightness: number }; coherence?: { pYes: number; spread: number } };
 
 const CHUNK = 12;            // words per model run: a new press waits at most one chunk for the model to be free
@@ -102,11 +102,11 @@ const candidatesFor = (l: Lexicon, chain: string[], relational: boolean) =>
 
 async function step({ seq, chain, settings, notes, prevNote, played, nextKey }: StepMsg) {
   if (!lex) return;
-  const l = lex;
+  const l = lex;   // narrowed once: the awaits below don't change it
   const t0 = performance.now();
   if (chain.length === 0) {
-    const cands = startCandidates(lex);
-    for (const c of cands) c.dir = lex.position(c.word);
+    const cands = startCandidates(l);
+    for (const c of cands) c.dir = l.position(c.word);
     const decisions = decide(cands, notes, settings, "start");
     post({ type: "step", seq, chain, source: "start", decisions, candidates: cands, ms: performance.now() - t0 });
     if (scorer) await thinkAhead(chain, decisions, notes, played, settings.mapping === "relational", nextKey);
@@ -133,12 +133,12 @@ async function step({ seq, chain, settings, notes, prevNote, played, nextKey }: 
   const k = known(ctx);
   const probs = softmax(cands.map((c) => k.get(c.word)!));
   cands.forEach((c, i) => (c.p = probs[i]));
-  let coherence;
+  let coherence: { pYes: number; spread: number } | undefined;
   // only absolute mode uses the coherence check (in relational mode leaps scatter the chain on purpose)
   if (!relational && chain.length >= 4 && chain.length % 4 === 0) {
-    const last = chain.slice(-4);
-    const [, pYes] = await scorer.ask(`Chain: ${last.join(" -> ")}`, COHERENCE_QUESTION, ["no", "yes"], "noul");
-    coherence = { pYes, spread: spread(lex, last) };
+    const recent = chain.slice(-4);
+    const [, pYes] = await scorer.ask(`Chain: ${recent.join(" -> ")}`, COHERENCE_QUESTION, ["no", "yes"], "noul");
+    coherence = { pYes, spread: spread(l, recent) };
   }
   const decisions = choose("model");
   post({ type: "step", seq, chain, source: "model", decisions, candidates: cands, ms: performance.now() - t0, last,

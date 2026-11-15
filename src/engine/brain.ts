@@ -40,7 +40,6 @@ function alternatives(words: { word: string; match?: number }[], weights: number
   return top.map((i) => ({ word: words[i].word, chance: weights[i] / sum,
                            ...(words[i].match !== undefined ? { match: words[i].match } : {}) }));
 }
-export interface Step { chain: string[]; candidates: Candidate[]; decisions: Record<number, Decision>; source: Decision["source"] }
 
 const NOTE_ORDER: Record<string, number> = { C: 0, "C#": 1, D: 2, "D#": 3, E: 4, F: 5, "F#": 6, G: 7, "G#": 8, A: 9, "A#": 10, B: 11 };
 export const midi = (note: string) => {
@@ -48,12 +47,12 @@ export const midi = (note: string) => {
   return 12 * (Number(m[2]) + 1) + NOTE_ORDER[m[1]];
 };
 
-export const K = 32;               // candidates per step (48 -> 32: ~same pitch fit, 1.01 -> 1.04 rating points off target)
+const K = 32;               // candidates per step (48 -> 32: ~same pitch fit, 1.01 -> 1.04 rating points off target)
 const PITCH_WEIGHT = 0.6;          // nats per (pitch-rating difference / 2)^2
 const TONE_WEIGHT = 1.0;           // nats at full slider, per brightness-rating unit / 4
 const RECENT = 12;                 // words that may not repeat
 
-export function targetPitches(notes: Record<number, string>): Record<number, number> {
+function targetPitches(notes: Record<number, string>): Record<number, number> {
   const m = Object.fromEntries(Object.entries(notes).map(([k, n]) => [k, midi(n)]));
   const lo = Math.min(...Object.values(m)), hi = Math.max(...Object.values(m));
   return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, 1 + (8 * (v - lo)) / (hi - lo)]));
@@ -66,11 +65,15 @@ export function excluder(chain: string[]) {
     || (r.length >= 4 && w.includes(r)) || (w.length >= 4 && r.includes(w)));
 }
 
+/** A candidate word, with the ratings every key's choice needs. `w` is the word or its index in the lexicon. */
+export function candidate(lex: Lexicon, w: string | number, sim: number, extra: Partial<Candidate> = {}): Candidate {
+  const word = typeof w === "number" ? lex.words[w] : w;
+  return { word, sim, p: null, pitch: lex.rating(w, "pitch"), brightness: lex.rating(w, "brightness"), ...extra };
+}
+
 export function candidates(lex: Lexicon, chain: string[]): Candidate[] {
   const ex = excluder(chain);
-  return lex.neighbours(chain[chain.length - 1], K, ex).map(({ word, sim }) => ({
-    word, sim, p: null, pitch: lex.rating(word, "pitch"), brightness: lex.rating(word, "brightness"),
-  }));
+  return lex.neighbours(chain[chain.length - 1], K, ex).map(({ word, sim }) => candidate(lex, word, sim));
 }
 
 /** A first word for each key: evocative words whose pitch fits the key. */
@@ -78,34 +81,43 @@ export function startCandidates(lex: Lexicon, rng: () => number = Math.random): 
   const pool = lex.words.filter((w) => lex.rating(w, "evocative") >= 8);
   const picks = new Set<string>();
   while (picks.size < Math.min(200, pool.length)) picks.add(pool[Math.floor(rng() * pool.length)]);
-  return [...picks].map((word) => ({ word, sim: 0, p: null, pitch: lex.rating(word, "pitch"), brightness: lex.rating(word, "brightness") }));
+  return [...picks].map((word) => candidate(lex, word, 0));
+}
+
+/** The tone slider's pull, in nats: towards bright words (slider right) or dark ones (left). */
+const toneFit = (c: Candidate, settings: Settings) => TONE_WEIGHT * ((settings.tone - 50) / 50) * (c.brightness - 5) / 4;
+
+/** Draw one of several scored options: the mode slider sets how adventurous the draw is (its sampling temperature).
+ *  Returns the drawn index and every option's weight. */
+function draw(scores: number[], settings: Settings, rng: () => number) {
+  const temp = 0.05 + (settings.mode / 100) * 0.95;
+  const max = Math.max(...scores);
+  const weights = scores.map((s) => Math.exp((s - max) / temp));
+  let r = rng() * weights.reduce((a, b) => a + b, 0), i = 0;
+  while (i < weights.length - 1 && (r -= weights[i]) > 0) i++;
+  return { i, weights };
 }
 
 /** How much a candidate suits a key, in nats: fits the chain (model log-probability, or similarity before the
  *  model is ready) + matches the tone slider + matches the key's pitch. Shared by the engine and the explainer. */
 export function keyScore(c: Candidate, targetPitch: number, settings: Settings) {
-  const tone = (settings.tone - 50) / 50;
   const chain = c.p !== null ? Math.log(c.p + 1e-6) : 4 * c.sim;
-  const toneFit = TONE_WEIGHT * tone * (c.brightness - 5) / 4;
+  const tone = toneFit(c, settings);
   const pitchFit = -PITCH_WEIGHT * ((c.pitch - targetPitch) / 2) ** 2;
-  return { chain, toneFit, pitchFit, total: chain + toneFit + pitchFit };
+  return { chain, toneFit: tone, pitchFit, total: chain + tone + pitchFit };
 }
 
-/** Per-key choice among shared candidates. mode slider = adventurousness (sampling temperature). */
+/** Per-key choice among shared candidates. */
 export function decide(cands: Candidate[], notes: Record<number, string>, settings: Settings, source: Decision["source"],
                        rng: () => number = Math.random): Record<number, Decision> {
   const targets = targetPitches(notes);
-  const temp = 0.05 + (settings.mode / 100) * 0.95;
   const out: Record<number, Decision> = {};
   for (const [k, note] of Object.entries(notes)) {
     const t = targets[Number(k)];
     const scores = cands.map((c) => keyScore(c, t, settings).total);
-    const max = Math.max(...scores);
-    const w = scores.map((s) => Math.exp((s - max) / temp));
-    let r = rng() * w.reduce((a, b) => a + b, 0), i = 0;
-    while (i < w.length - 1 && (r -= w[i]) > 0) i++;
+    const { i, weights } = draw(scores, settings, rng);
     out[Number(k)] = { key: Number(k), note, word: cands[i].word, targetPitch: t, score: scores[i], source,
-                       alternatives: alternatives(cands, w, i) };
+                       alternatives: alternatives(cands, weights, i) };
   }
   return out;
 }
@@ -140,8 +152,7 @@ export function bandCandidates(lex: Lexicon, chain: string[]): Candidate[] {
     const picked: number[] = [];
     for (const s of [0, 1, 2]) picked.push(...spreadAcross(pool.filter((j) => third(j) === s), PER_BAND / 3));
     for (const j of pool) if (picked.length < PER_BAND && !picked.includes(j)) picked.push(j);
-    out.push(...picked.map((j) => ({ word: lex.words[j], sim: sims[j], p: null, band,
-      pitch: lex.rating(j, "pitch"), brightness: lex.rating(j, "brightness") })));
+    out.push(...picked.map((j) => candidate(lex, j, sims[j], { band })));
   }
   return out;
 }
@@ -150,24 +161,22 @@ export function bandCandidates(lex: Lexicon, chain: string[]): Candidate[] {
  *  the band, so leaps aren't penalised for being far) + moves pitch and brightness the way the melody moved + tone. */
 export function stepScore(c: Candidate, bandLogP: number | null, semitones: number,
                           last: { pitch: number; brightness: number }, settings: Settings) {
-  const tone = (settings.tone - 50) / 50;
   const chain = bandLogP ?? 2 * c.sim;
   const move = ((c.pitch - last.pitch) + (c.brightness - last.brightness)) / 16;   // -1 .. 1
   const dirFit = semitones === 0 ? 0 : DIRECTION_WEIGHT * Math.sign(semitones) * move;
-  const toneFit = TONE_WEIGHT * tone * (c.brightness - 5) / 4;
-  return { chain, dirFit, toneFit, total: chain + dirFit + toneFit };
+  const tone = toneFit(c, settings);
+  return { chain, dirFit, toneFit: tone, total: chain + dirFit + tone };
 }
 
-export const ECHO_WEIGHT = 5;      // nats per unit of move match (cosine) for echoing keys (experiment_offsets3.py)
+const ECHO_WEIGHT = 5;      // nats per unit of move match (cosine) for echoing keys (experiment_offsets3.py)
 
 /** How much a candidate suits an echoing key, in nats: fits the chain (model log-probability renormalised within the
  *  echo group) + how well its move matches the remembered one + tone. */
 export function echoScore(c: Candidate, groupLogP: number | null, settings: Settings) {
-  const tone = (settings.tone - 50) / 50;
   const chain = groupLogP ?? 2 * c.sim;
   const shapeFit = ECHO_WEIGHT * (c.match ?? 0);
-  const toneFit = TONE_WEIGHT * tone * (c.brightness - 5) / 4;
-  return { chain, shapeFit, toneFit, total: chain + shapeFit + toneFit };
+  const tone = toneFit(c, settings);
+  return { chain, shapeFit, toneFit: tone, total: chain + shapeFit + tone };
 }
 
 /** The candidates a relational key chooses among: its echo group if it continues a motif, else its band. */
@@ -180,7 +189,6 @@ export function decideRelational(cands: Candidate[], notes: Record<number, strin
                                  last: { pitch: number; brightness: number }, settings: Settings,
                                  source: Decision["source"], rng: () => number = Math.random,
                                  echoes: Record<number, EchoPlan> = {}): Record<number, Decision> {
-  const temp = 0.05 + (settings.mode / 100) * 0.95;
   const out: Record<number, Decision> = {};
   for (const [k, note] of Object.entries(notes)) {
     const semitones = midi(note) - midi(prevNote);
@@ -193,13 +201,10 @@ export function decideRelational(cands: Candidate[], notes: Record<number, strin
       const lp = z ? Math.log(c.p! / z + 1e-6) : null;
       return (echo ? echoScore(c, lp, settings) : stepScore(c, lp, semitones, last, settings)).total;
     });
-    const max = Math.max(...scores);
-    const w = scores.map((s) => Math.exp((s - max) / temp));
-    let r = rng() * w.reduce((a, b) => a + b, 0), i = 0;
-    while (i < w.length - 1 && (r -= w[i]) > 0) i++;
+    const { i, weights } = draw(scores, settings, rng);
     out[Number(k)] = { key: Number(k), note, word: use[i].word, targetPitch: NaN, score: scores[i], source,
                        step: { semitones, band }, ...(echo ? { echo: { ...echo, match: use[i].match ?? 0 } } : {}),
-                       alternatives: alternatives(use, w, i) };
+                       alternatives: alternatives(use, weights, i) };
   }
   return out;
 }
