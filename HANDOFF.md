@@ -16,7 +16,7 @@ any key). The app is meant to be the playable version of that idea.
 ## Where things stand (2026-11-09)
 
 **Repos (both private on GitHub, account justinleeirizarry):**
-- `semantic-keyboard` <- `~/Developer/pt1` (the app; `light-redesign` merged into `main`)
+- `semantic-keyboard` <- `~/Developer/semantic-keyboard` (the app; `light-redesign` merged into `main`)
 - `pt1-system-one` <- `~/Developer/pt1-system-one` (the model workshop; under git since 2026-11-09). Large and
   restricted files stay out (`.gitignore`): downloads, trained runs, the exported bundle, and `data/` except the
   Claude ratings -- `data/props.npy` holds the Warriner norms, which may not be redistributed.
@@ -53,7 +53,7 @@ step, synonym picks 0% (Pitch: 29-71%).
 ## Run and test
 
 ```
-cd ~/Developer/pt1
+cd ~/Developer/semantic-keyboard
 pnpm install
 mkdir -p public/model && cp ../pt1-system-one/export/pt1-v5/* public/model/
 pnpm dev                          # http://localhost:5173
