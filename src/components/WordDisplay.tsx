@@ -2,7 +2,7 @@
 // note it was and what your move did. The current mode's rule only shows when it's needed: before the first note,
 // and in the small line right after you switch between Melody and Pitch (until the next note).
 import type { ReactNode } from "react";
-import type { PlayedNote } from "../App";
+import type { PlayedNote } from "../session/session";
 import type { Alternative } from "../engine/brain";
 
 const pct = (chance: number) => (chance < 0.005 ? "<1%" : `${Math.round(chance * 100)}%`);

@@ -1,5 +1,5 @@
 // Every note played so far, newest first: the note, the word it played, and what the move did.
-import type { PlayedNote } from "../App";
+import type { PlayedNote } from "../session/session";
 
 export default function PlayHistory({ history }: { history: PlayedNote[] }) {
   const recent = [...history].reverse();
