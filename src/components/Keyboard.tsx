@@ -1,5 +1,6 @@
 import React from "react";
 import "./keyboard.css";
+import { keyLabel } from "../lib/notes";
 
 export interface Sliders { mode: number; volume: number; tone: number }
 
@@ -17,6 +18,8 @@ const COMPUTER_KEYS: Record<string, number> = {
   a: 0, s: 1, d: 2, f: 3, g: 4, h: 5, j: 6, k: 7, l: 8, ";": 9, "'": 10,
   w: 100, e: 101, t: 103, y: 104, u: 105, o: 106, p: 107,
 };
+const SHORTCUT: Record<number, string> = Object.fromEntries(
+  Object.entries(COMPUTER_KEYS).map(([k, i]) => [i, k === ";" ? "Semicolon" : k === "'" ? "Quote" : k.toUpperCase()]));
 // what each working control does (the PT-1's other buttons are decoration)
 const BUTTON_HINT: Record<string, string> = {
   clear: "Clear: start the words over (keeps your recorded tune)", reset: "Reset: start over completely, recorded tune too",
@@ -92,10 +95,10 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
         <div className="wrapper">
           <div className="casio" role="group" aria-label="Semantic Keyboard">
             <div className="speaker"></div>
-            <div className="logo">
-              <h1>
+            <div className="logo" aria-hidden>
+              <p>
                 <span>Semantic</span> <span>Keyboard</span>
-              </h1>
+              </p>
             </div>
             <div className="controls">
               <div className="controls-labels">
@@ -138,7 +141,7 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
               <div className="white">
                 {Array.from({ length: 17 }, (_, index) => (
                   <button type="button" key={`white-${index}`} className={`key ${pressedKeys[index] ? "pressed" : ""} ${lastKey === index ? "last-key" : ""}`}
-                    {...keyHandlers(index)} aria-label={`White key ${index + 1}`} />
+                    {...keyHandlers(index)} aria-label={keyLabel(index)} aria-keyshortcuts={SHORTCUT[index]} />
                 ))}
               </div>
               <div className="black">
@@ -150,7 +153,7 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
                   const noteIndex = blackKeyIndices[currentBlackKey];
                   return (
                     <button type="button" key={`black-${index}`} className={`key ${pressedKeys[noteIndex] ? "pressed" : ""} ${lastKey === noteIndex ? "last-key" : ""}`}
-                      {...keyHandlers(noteIndex)} aria-label={`Black key ${currentBlackKey + 1}`} />
+                      {...keyHandlers(noteIndex)} aria-label={keyLabel(noteIndex)} aria-keyshortcuts={SHORTCUT[noteIndex]} />
                   );
                 })}
               </div>

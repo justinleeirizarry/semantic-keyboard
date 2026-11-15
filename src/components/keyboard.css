@@ -821,7 +821,7 @@
   width: 180px;
 }
 
-.logo h1 {
+.logo p {
   font-family: "Montserrat", sans-serif;
   font-size: 12px;
   text-transform: uppercase;
@@ -829,14 +829,14 @@
   text-align: center;
 }
 
-.logo h1 span:first-child {
+.logo p span:first-child {
   color: #6c4351;
   text-shadow:
     0 0 1px #c3a9b2,
     0 0 2px #eedfe2;
 }
 
-.logo h1 span:last-child {
+.logo p span:last-child {
   color: #ece8e5;
   letter-spacing: 1px;
   text-shadow:

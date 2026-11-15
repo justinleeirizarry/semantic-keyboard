@@ -1,12 +1,13 @@
 // The word map: play a motif and its repeats, switch the chart to the map, and check the repeated moves are drawn
 // as matching arrows. Saves screenshots for a look (desktop and phone width).
 import { expect, test, type Page } from "@playwright/test";
+import { keyLabel } from "../../src/lib/notes";
 
 async function playPhrase(page: Page, whiteKeys: number[]) {
   for (const i of whiteKeys) {
     await page.waitForFunction(() => { const d = window.__pt1; return !!d?.step && d.step.seq === d.seq && (d.step.source === "model" || d.chain.length === 0); },
                                null, { timeout: 30_000 });
-    await page.getByRole("button", { name: `White key ${i}`, exact: true }).click();
+    await page.getByRole("button", { name: keyLabel(i - 1), exact: true }).click();
   }
 }
 

@@ -33,3 +33,6 @@ export const NOTE_MAPPING: { [key: number]: string } = {
   112: "D#6",
   113: "F#6",
 } as const;
+
+/** A key's spoken name: "C4", "C sharp 4". */
+export const keyLabel = (index: number) => NOTE_MAPPING[index].replace("#", " sharp ");

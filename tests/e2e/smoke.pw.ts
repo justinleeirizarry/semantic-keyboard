@@ -1,6 +1,7 @@
 // Plays the real app in a browser: loads, waits for the model, presses low and high keys, and checks the decisions
 // through the window.__pt1 debug hook. Prints load and think-ahead timings.
 import { expect, test } from "@playwright/test";
+import { keyLabel } from "../../src/lib/notes";
 
 test("plays words with the model, low keys lower than high keys", async ({ page }) => {
   const t0 = Date.now();
@@ -13,8 +14,8 @@ test("plays words with the model, low keys lower than high keys", async ({ page 
   await page.getByRole("button", { name: "Pitch", exact: true }).click();
   await expect(page.getByTestId("mapping")).toContainText("Each key has its own tone");
 
-  const low = page.getByRole("button", { name: "White key 1", exact: true });
-  const high = page.getByRole("button", { name: "White key 17", exact: true });
+  const low = page.getByRole("button", { name: keyLabel(0), exact: true });
+  const high = page.getByRole("button", { name: keyLabel(16), exact: true });
   const played: { key: string; word: string; pitch: number; source: string }[] = [];
   const thinkMs: number[] = [];
 

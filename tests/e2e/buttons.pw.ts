@@ -1,5 +1,6 @@
 // The PT-1's other buttons: Memory / One Key, Select, Down / Up tempo, and Reset.
 import { expect, test, type Page } from "@playwright/test";
+import { keyLabel } from "../../src/lib/notes";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const modelReady = (page: Page) => page.waitForFunction(() => {
@@ -18,7 +19,7 @@ test("Memory records a tune and One Key replays it with new words that echo the 
   await button(page, "Memory").click();
   await expect(button(page, "Memory")).toHaveClass(/pressed/);
   await expect(page.getByTestId("notice")).toContainText("recording · 0 notes");
-  for (const k of [...tune, 9]) { await modelReady(page); await button(page, `White key ${k}`).click(); }
+  for (const k of [...tune, 9]) { await modelReady(page); await button(page, keyLabel(k - 1)).click(); }
   await button(page, "Delete").click();   // undoes the extra note in the tune too
   await expect(page.getByTestId("notice")).toContainText(`recording · ${tune.length} notes`);
   await button(page, "Memory").click();
@@ -38,7 +39,7 @@ test("Memory records a tune and One Key replays it with new words that echo the 
     const d = await page.evaluate(() => window.__pt1!.lastDecision!);
     notes.push({ note: d.note, word: d.word, echo: d.echo?.match ?? null, ms });
   }
-  const keyNotes = await page.evaluate((ks) => ks.map((k) => document.querySelector(`[aria-label="White key ${k}"]`) && k), tune);
+  const keyNotes = await page.evaluate((labels) => labels.map((l) => !!document.querySelector(`[aria-label="${l}"]`)), tune.map((k) => keyLabel(k - 1)));
   expect(keyNotes.every(Boolean)).toBe(true);
   // the replays play the recorded notes: both passes alike, and the same shape as the tune
   expect(notes.slice(0, tune.length).map((n) => n.note)).toEqual(notes.slice(tune.length).map((n) => n.note));
@@ -67,7 +68,7 @@ test("Memory records a tune and One Key replays it with new words that echo the 
 
 test("Select steps through the key's likeliest words, and the next note builds on the one chosen", async ({ page }) => {
   await start(page);
-  for (const k of [1, 3, 2]) { await modelReady(page); await button(page, `White key ${k}`).click(); }
+  for (const k of [1, 3, 2]) { await modelReady(page); await button(page, keyLabel(k - 1)).click(); }
   await modelReady(page);
   const first = await page.getByTestId("word").textContent();
   const alts = await page.evaluate(() => window.__pt1!.lastDecision!.alternatives!.map((a) => a.word));
@@ -86,7 +87,7 @@ test("Select steps through the key's likeliest words, and the next note builds o
   // its rank among the key's words (counting on from the word that played, which was drawn by chance, not always 1st)
   await expect(page.getByText(/\d(st|nd|rd|th) choice · <?\d+%/)).toBeVisible();
   await modelReady(page);
-  await button(page, "White key 5").click();
+  await button(page, keyLabel(4)).click();
   const chain = await page.evaluate(() => window.__pt1!.chain.slice());
   expect(chain.at(-2)).toBe(chosen);
   await expect(page.getByTestId("choices")).toHaveCount(0);   // the list is for the note Select was pressed on

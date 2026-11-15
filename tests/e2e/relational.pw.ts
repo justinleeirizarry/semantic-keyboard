@@ -1,6 +1,7 @@
 // Plays musical patterns and checks the melody shapes the word path: repeats stay close, leaps go far,
 // rising scales lift the words, and relational mode avoids the synonyms absolute mode falls into.
 import { expect, test, type Page } from "@playwright/test";
+import { keyLabel } from "../../src/lib/notes";
 
 interface Played { word: string; sim: number; band?: string; pitch: number; brightness: number; source: string }
 
@@ -27,13 +28,13 @@ test("the melody's shape shapes the word path", async ({ page }) => {
   await expect(page.getByTestId("mapping")).toContainText("Small steps between keys keep words similar");
 
   // the history tags each word with the step that chose it: C4 -> F4 is +5 semitones, a related idea
-  await page.getByRole("button", { name: "White key 1", exact: true }).click();          // C4
+  await page.getByRole("button", { name: keyLabel(0), exact: true }).click();          // C4
   await page.waitForFunction(() => window.__pt1?.step?.seq === window.__pt1?.seq);
-  await page.getByRole("button", { name: "White key 4", exact: true }).click();          // F4
+  await page.getByRole("button", { name: keyLabel(3), exact: true }).click();          // F4
   await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.getByTestId("step-tag").first()).toHaveText("5 keys right · medium move");
 
-  const white = (i: number) => `White key ${i}`;
+  const white = (i: number) => keyLabel(i - 1);
   const repeat = await play(page, Array(7).fill(white(1)));
   const leaps = await play(page, [1, 8, 1, 8, 1, 8, 1].map(white));                   // C4 <-> C5
   const scale = await play(page, [1, 2, 3, 4, 5, 6, 7, 8].map(white));                 // C4 up to C5

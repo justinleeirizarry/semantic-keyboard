@@ -1,6 +1,7 @@
 // Plays a motif and its transpositions, and checks each echoing key replays the earlier move
 // far more closely than a random word from the same candidates would.
 import { expect, test, type Page } from "@playwright/test";
+import { keyLabel } from "../../src/lib/notes";
 
 interface Note { word: string; echo?: { from: [string, string]; match: number; length: number }; groupMean?: number; ms: number }
 
@@ -10,7 +11,7 @@ async function play(page: Page, whiteKeys: number[]): Promise<Note[]> {
     await page.waitForFunction(() => { const d = window.__pt1; return !!d?.step && d.step.seq === d.seq && (d.step.source === "model" || d.chain.length === 0); },
                                null, { timeout: 30_000 });
     const step = await page.evaluate(() => window.__pt1!.step!);
-    await page.getByRole("button", { name: `White key ${i}`, exact: true }).click();
+    await page.getByRole("button", { name: keyLabel(i - 1), exact: true }).click();
     const d = await page.evaluate(() => window.__pt1!.lastDecision!);
     const group = d.echo ? step.candidates.filter((c) => c.group === d.echo!.group) : [];
     out.push({ word: d.word, echo: d.echo, ms: step.ms,

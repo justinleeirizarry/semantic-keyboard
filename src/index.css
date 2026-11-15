@@ -74,3 +74,14 @@ body {
 .casio .black .key.last-key::after { bottom: 8px; }
 
 ::selection { background: color-mix(in oklab, var(--accent) 22%, transparent); color: var(--foreground); }
+
+/* Keep focused controls clear of the sticky word bar and the fixed keyboard. */
+html { scroll-padding-top: var(--top-h, 0px); scroll-padding-bottom: var(--kb-h, 0px); }
+
+/* The keyboard is drawn at full size and scaled down; thicken its focus ring so it stays ~2px on screen. */
+.casio { --kb-focus: 5px; }
+@media (min-width: 640px) { .casio { --kb-focus: 4.5px; } }
+@media (min-width: 768px) { .casio { --kb-focus: 3px; } }
+@media (min-width: 1024px) { .casio { --kb-focus: 2.25px; } }
+@media (min-width: 1280px) { .casio { --kb-focus: 2px; } }
+.casio :focus-visible, .casio .slider:focus-visible { outline-width: var(--kb-focus); outline-offset: var(--kb-focus); }

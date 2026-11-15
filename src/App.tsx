@@ -29,7 +29,8 @@ export default function App() {
   const [view, setView] = useState<View>("line");
   const [showHow, setShowHow] = useState(false);
   const closeHow = useCallback(() => setShowHow(false), []);
-  const keyboardBox = useRef<HTMLDivElement>(null);
+  const keyboardBox = useRef<HTMLElement>(null);
+  const stickyBox = useRef<HTMLDivElement>(null);
   const chartBox = useRef<HTMLDivElement>(null);
   const mainBox = useRef<HTMLElement>(null);
   const showChart = s.contour.length >= 2;
@@ -37,6 +38,7 @@ export default function App() {
   const kbScale = useKeyboardScale(showHow);
   const chartH = useChartHeight(chartBox, keyboardBox, mainBox, showChart, `${showHow} ${view}`);
   useHeightVar(keyboardBox, "--kb-h");
+  useHeightVar(stickyBox, "--top-h");
   useEscape(showHow, closeHow);   // on phones the panel covers the keyboard
 
   /** Any press stops the demo; a player's press is recorded while Memory is on. */
@@ -88,7 +90,13 @@ export default function App() {
   return (
     // the keyboard is fixed to the bottom; --kb-h (its measured height) keeps content clear of it
     <div className="min-h-screen bg-background font-satoshi" style={{ paddingBottom: "calc(var(--kb-h, 300px) + 1rem)" }}>
+      <a href="#keyboard" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md
+                                     focus:bg-foreground focus:px-3 focus:py-2 focus:text-sm focus:text-background">
+        Skip to keyboard
+      </a>
       <main ref={mainBox} className={`transition-[padding] duration-200 ${EASE} ${showHow ? "lg:pr-[28rem]" : ""}`}>
+      <p className="sr-only" aria-live="polite" aria-atomic>{s.history.at(-1)?.word ?? ""}</p>
+      <p className="sr-only" aria-live="polite" aria-atomic>{tune.recording ? "recording" : notice ?? ""}</p>
       <header className="relative z-40 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 sm:px-6 pt-4 sm:pt-5">
         <div className="flex items-center gap-2.5">
           <StatusLight text={statusText} error={!!status.error} ready={status.model} />
@@ -119,7 +127,7 @@ export default function App() {
         </div>
       </header>
 
-      <div className={`sticky top-0 z-30 bg-background px-4 transition-[padding,border-color] duration-200 ${EASE} border-b
+      <div ref={stickyBox} className={`sticky top-0 z-30 bg-background px-4 transition-[padding,border-color] duration-200 ${EASE} border-b
                        ${isScrolled ? "py-2 border-rule" : "pt-5 pb-2 sm:pt-9 border-transparent"}`}>
         {/* wide screens, panel closed: the chart switch sits beside the word */}
         <WordDisplay current={s.history.at(-1) ?? null} compact={isScrolled} modeName={s.mapping === "relational" ? "Melody" : "Pitch"}
@@ -144,14 +152,14 @@ export default function App() {
       )}
       {showHow && <HowPanel explain={s.explain} onClose={closeHow} />}
       </main>
-      <div ref={keyboardBox} className={`keyboard-container fixed bottom-0 left-0 right-0 bg-background z-40 py-1 md:py-2 lg:py-3
+      <section ref={keyboardBox} id="keyboard" tabIndex={-1} aria-label="Keyboard" className={`keyboard-container fixed outline-none bottom-0 left-0 right-0 bg-background z-40 py-1 md:py-2 lg:py-3
                                          transition-[padding] duration-200 ${EASE} ${showHow ? "lg:pr-[28rem]" : ""}`}>
         <div className={`flex items-center justify-center origin-bottom transition-transform duration-200 ${EASE}`}
              style={kbScale < 1 ? { transform: `scale(${kbScale})` } : undefined}>
           <Keyboard onKeyPress={(k) => press(k, "player")} onButton={onButton} sliders={s.sliders} onSliderChange={s.setSliders}
                     lastKey={s.lastKey} latched={tune.recording ? ["memory"] : []} />
         </div>
-      </div>
+      </section>
     </div>
   );
 }
