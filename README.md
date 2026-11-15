@@ -44,7 +44,16 @@ pnpm dev
 ```
 npx vitest run           # tokenizer and model parity with the Python reference
 npx playwright test      # plays the real app in Chromium via the window.__pt1 debug hook
+PT1_URL=https://semantic-keyboard.pt1-lab.workers.dev npx playwright test   # the same, against a deployed copy
 ```
+
+## Deploy
+
+```
+pnpm run deploy          # type-checks, builds and deploys the Worker to Cloudflare
+```
+
+Use `pnpm run deploy`: plain `pnpm deploy` is a built-in pnpm command and fails here.
 
 ## Layout
 
@@ -53,9 +62,15 @@ npx playwright test      # plays the real app in Chromium via the window.__pt1 d
 | `src/engine/tokenizer.ts` | BERT WordPiece tokenizer, matching Hugging Face `tokenizers` exactly |
 | `src/engine/scorer.ts` | asks the model a question, returns calibrated probabilities |
 | `src/engine/lexicon.ts` | word ratings and vectors, nearest neighbours |
-| `src/engine/brain.ts` | candidates, per-key choice, coherence spread |
+| `src/engine/brain.ts` | candidates, per-key choice and scoring, coherence spread |
+| `src/engine/echo.ts` | echoes: a repeated motif replays the earlier moves |
 | `src/engine/engine.worker.ts` | loads everything and thinks ahead off the main thread |
-| `src/components/` | the PT-1 drawing (CSS), displays, history |
+| `src/engine/audio.ts` | the keyboard's reed voice |
+| `src/session/` | one performance: the word chain, key presses waiting for words, undo, Select (`session.ts`), and the React hooks around it (Memory / One Key, the demo) |
+| `src/hooks/` | layout measuring and passing notices |
+| `src/components/` | the PT-1 drawing (CSS), the stage, charts, history and the "What?" panel |
+| `src/lib/` | shared wording, note names, label placement, motion classes |
+| `space/` | the Hugging Face Space "Ask about words", built with `pnpm space:build` |
 
 Credits: see the pt1-system-one model card (Warriner et al., LWOW, GloVe, ConceptNet Numberbatch, wordfreq,
 all-MiniLM-L6-v2, ratings generated with Claude). Font: Satoshi (Indian Type Foundry).
