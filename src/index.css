@@ -3,7 +3,7 @@
 
 @font-face {
   font-family: "Satoshi";
-  src: url("./fonts/Satoshi-Variable.ttf") format("truetype");
+  src: url("/fonts/Satoshi-Variable.ttf") format("truetype");   /* not in git (licence): kept locally in public/fonts; without it the page falls back to system fonts */
   font-weight: 300 900;
   font-display: swap;
 }

@@ -40,3 +40,6 @@ tests/e2e/*.png
 
 # cf build output
 .cloudflare
+
+# Satoshi's licence allows it on the site but not in a public repo: keep it locally only
+public/fonts/Satoshi-Variable.ttf
