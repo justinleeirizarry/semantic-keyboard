@@ -73,4 +73,8 @@ Use `pnpm run deploy`: plain `pnpm deploy` is a built-in pnpm command and fails 
 | `space/` | the Hugging Face Space "Ask about words", built with `pnpm space:build` |
 
 Credits: see the pt1-system-one model card (Warriner et al., LWOW, GloVe, ConceptNet Numberbatch, wordfreq,
-all-MiniLM-L6-v2, ratings generated with Claude). Font: Satoshi (Indian Type Foundry).
+all-MiniLM-L6-v2, ratings generated with Claude). Fonts: Satoshi (Indian Type Foundry) on the live site, not in
+this repo -- put `Satoshi-Variable.ttf` in `public/fonts/` to use it, otherwise the page falls back to system fonts;
+Montserrat (OFL) for the keyboard's lettering.
+
+Licence: MIT for the code (`LICENSE`); the model files on Hugging Face carry their own licences.
