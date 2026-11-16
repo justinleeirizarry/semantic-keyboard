@@ -1,6 +1,6 @@
 import React from "react";
 import "./keyboard.css";
-import { keyLabel } from "../lib/notes";
+import { keyLabel, NOTE_MAPPING, WHITE_KEYS } from "../lib/notes";
 
 export interface Sliders { mode: number; volume: number; tone: number }
 
@@ -15,8 +15,8 @@ interface KeyboardProps {
 
 // Play from the computer keyboard: the home row is the white keys from C4, the row above the black keys.
 const COMPUTER_KEYS: Record<string, number> = {
-  a: 0, s: 1, d: 2, f: 3, g: 4, h: 5, j: 6, k: 7, l: 8, ";": 9, "'": 10,
-  w: 100, e: 101, t: 103, y: 104, u: 105, o: 106, p: 107,
+  a: 3, s: 4, d: 5, f: 6, g: 7, h: 8, j: 9, k: 10, l: 11, ";": 12, "'": 13,
+  w: 103, e: 104, t: 106, y: 107, u: 108, o: 110, p: 111,
 };
 const SHORTCUT: Record<number, string> = Object.fromEntries(
   Object.entries(COMPUTER_KEYS).map(([k, i]) => [i, k === ";" ? "Semicolon" : k === "'" ? "Quote" : k.toUpperCase()]));
@@ -139,21 +139,18 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
             </div>
             <div className="keys-container">
               <div className="white">
-                {Array.from({ length: 17 }, (_, index) => (
+                {Array.from({ length: WHITE_KEYS }, (_, index) => (
                   <button type="button" key={`white-${index}`} className={`key ${pressedKeys[index] ? "pressed" : ""} ${lastKey === index ? "last-key" : ""}`}
                     {...keyHandlers(index)} aria-label={keyLabel(index)} aria-keyshortcuts={SHORTCUT[index]} />
                 ))}
               </div>
               <div className="black">
-                {Array.from({ length: 16 }, (_, index) => {
-                  if (index === 2 || index === 5 || index === 9 || index === 12) return <div key={`black-${index}`} />;
-                  const blackKeyIndices = [100, 101, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113];
-                  let currentBlackKey = 0;
-                  for (let i = 0; i < index; i++) if (i !== 2 && i !== 5 && i !== 9 && i !== 12) currentBlackKey++;
-                  const noteIndex = blackKeyIndices[currentBlackKey];
+                {Array.from({ length: WHITE_KEYS - 1 }, (_, slot) => {
+                  const k = 100 + slot;
+                  if (!NOTE_MAPPING[k]) return <div key={`black-${slot}`} />;
                   return (
-                    <button type="button" key={`black-${index}`} className={`key ${pressedKeys[noteIndex] ? "pressed" : ""} ${lastKey === noteIndex ? "last-key" : ""}`}
-                      {...keyHandlers(noteIndex)} aria-label={keyLabel(noteIndex)} aria-keyshortcuts={SHORTCUT[noteIndex]} />
+                    <button type="button" key={`black-${slot}`} className={`key ${pressedKeys[k] ? "pressed" : ""} ${lastKey === k ? "last-key" : ""}`}
+                      {...keyHandlers(k)} aria-label={keyLabel(k)} aria-keyshortcuts={SHORTCUT[k]} />
                   );
                 })}
               </div>

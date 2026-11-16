@@ -8,7 +8,7 @@ export interface ContourPoint { note: string; midi: number; word: string; tone: 
 const WIDE = { W: 820, SHOWN: 10 }, NARROW = { W: 420, SHOWN: 6 };
 const H_DEFAULT = 170, PAD_TOP = 24;
 const PAD_BOTTOM = 46;   // room under the lowest word for its label, clear of the note names along the bottom
-const LOW_NOTE = 60, HIGH_NOTE = 90;   // C4 .. F#6, the keyboard's range
+const LOW_NOTE = 55, HIGH_NOTE = 83;   // G3 .. B5, the keyboard's range
 const toneWord = (t: number) => (t < 3.5 ? "dark" : t < 6.5 ? "middle" : "bright");
 
 /** `height` (px, legend included) stretches the drawing vertically; text size stays fixed. */

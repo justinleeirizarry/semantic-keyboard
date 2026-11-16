@@ -2,7 +2,7 @@
 import { useCallback, useRef } from "react";
 
 // White-key indices: small steps, a leap, a falling run, a leap down.
-const DEMO = [4, 4, 5, 4, 12, 11, 10, 9, 1];
+const DEMO = [7, 7, 8, 7, 15, 14, 13, 12, 4];
 export const TEMPO = { min: 60, max: 180, step: 10, start: 100 };   // beats per minute
 
 export function useDemo() {

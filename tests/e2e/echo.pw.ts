@@ -25,7 +25,7 @@ test("a repeated motif repeats the shape of the word path", async ({ page }) => 
   await expect(page.getByTestId("status")).toHaveText("model ready", { timeout: 90_000 });
 
   // C E D G (up 4, down 2, up 5), then the same shape from F and from G (white keys keep those steps here)
-  const phrase = [1, 3, 2, 5, 4, 6, 5, 8, 5, 7, 6, 9];
+  const phrase = [4, 6, 5, 8, 7, 9, 8, 11, 8, 10, 9, 12];
   const all: Note[] = [];
   for (let run = 0; run < 5; run++) {
     await page.getByRole("button", { name: "Clear", exact: true }).click();
