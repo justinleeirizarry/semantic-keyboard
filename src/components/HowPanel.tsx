@@ -27,15 +27,7 @@ export default function HowPanel({ explain, onClose }: { explain: Explanation | 
         </div>
         <div className="flex-1"><HowItWorks x={explain} /></div>
         <footer className="mt-8 shrink-0 border-t border-rule pt-4 text-xs leading-relaxed text-muted-foreground">
-          <p>
-            Keyboard drawing by <a className={LINK} href="https://fossheim.io/">Sarah Fossheim</a>, from
-            their <a className={LINK} href="https://codepen.io/fossheim/pen/VweaNYW">CSS PT-1</a>.
-          </p>
-          <p className="mt-1">
-            Code on GitHub: <a className={LINK} href="https://github.com/justinleeirizarry/semantic-keyboard">keyboard</a>
-            {" · "}<a className={LINK} href="https://github.com/justinleeirizarry/pt1-system-one">model training</a>.
-            Model: <a className={LINK} href="https://huggingface.co/actuallywolverine/toney-soprano">Toney Soprano</a> on Hugging Face.
-          </p>
+          <a className={LINK} href="https://github.com/justinleeirizarry/semantic-keyboard">Code and credits on GitHub</a>
         </footer>
       </aside>
     </>
