@@ -1,85 +1,75 @@
 # Semantic Keyboard
 
-A browser instrument inspired by the Casio PT-1 whose keys play **words instead of notes**. Each key press picks a
-word that continues the chain played so far, and low keys say deeper, darker words than high keys. Everything runs
-in the player's browser: no server, no API calls.
+A keyboard in your browser whose keys play **words instead of notes**. Each key picks a word that follows on from the
+ones before it, and low keys pick deeper, darker words than high keys. A small language model makes the choice, and
+it runs entirely in your browser: nothing is sent anywhere.
 
-The model and data come from [pt1-system-one](https://github.com/justinleeirizarry/pt1-system-one): a 23 MB "System One" model (MiniLM, int8 ONNX)
-that scores options for a question in one pass, plus per-word ratings and word vectors.
+**Play it at [semantic-keyboard.justinleeirizarry.com](https://semantic-keyboard.justinleeirizarry.com).**
+
+The model is trained in [pt1-system-one](https://github.com/justinleeirizarry/pt1-system-one) and published on
+Hugging Face as [Toney Soprano](https://huggingface.co/actuallywolverine/toney-soprano).
 
 ## How a key press works
 
-Two key mappings (toggle under the title):
+There are two ways to play, switched at the top of the page.
 
-**Relational (default): the melody's shape steers the words.** The interval from the previous key sets the step.
-Its size picks a band of similarity to the last word -- repeat or step (<= 2 semitones) = close association
-(0.30-0.55), 3-6 semitones = related idea (0.18-0.30), 7+ = distant leap (0.08-0.18); bands calibrated on real
-associations (`pt1-system-one/tools/calibrate_bands.py`); nothing above 0.55, the synonym zone. Its direction pulls
-pitch and brightness up or down. Measured by an agent playing patterns (`tests/e2e/relational.pw.ts`): repeated notes
-stay close (similarity ~0.42), octave leaps jump (~0.13), rising scales lift every step, and synonym-zone picks drop
-from 29-71% (absolute mode) to 0%.
+**Melody (the default): the shape of your tune steers the words.** A small step from the last key (two semitones or
+less) gives a closely related word, a medium step a loosely related one, and a big leap something far away. Going up
+makes words brighter and higher; going down makes them darker and lower. It never picks near-synonyms.
 
-**Absolute: low keys, low words.** Each key wants a fixed pitch (C4 low ... E6 high); candidates are the last word's
-32 nearest neighbours.
+**Pitch: low keys, low words.** Each key wants words of a fixed pitch, from dark at the bottom to bright at the top.
 
-In both: the model answers "Which word should the next key play?" over the candidates (relational mode compares
-candidates within each band, so leaps aren't penalised for being far), and the tone slider tilts dark <-> bright, the
-mode slider sets how adventurous the pick is. A Web Worker thinks ahead after every note, so a press just looks up a
-ready answer (~0.4-0.5 s of thinking per note); until the model has loaded, or if you play faster, keys use an
-instant similarity-based pick. "How it works" shows, for the last press, the step, the candidates, the model's view
-and the final score.
+Either way, the model is asked "Which word should the next key play?" about a shortlist of candidates. The tone slider
+leans the choice darker or brighter, and the mode slider sets how adventurous it is. The model thinks ahead after
+every note, so a key press usually gets its word instantly. The "What?" panel shows how the last word was chosen.
 
-## Run
+## Run it locally
 
 ```
 pnpm install
-mkdir -p public/model && cp ../pt1-system-one/export/pt1-v5/* public/model/   # the model bundle (not in git)
 pnpm dev
 ```
 
-`VITE_MODEL_BASE` points the app at a hosted bundle instead (e.g. a Hugging Face repo URL).
+The model files aren't in this repo. Download them from
+[Hugging Face](https://huggingface.co/actuallywolverine/toney-soprano/tree/main) into `public/model/`, or set
+`VITE_MODEL_BASE` to a URL that serves them.
 
 ## Tests
 
 ```
-npx vitest run           # tokenizer and model parity with the Python reference
-npx playwright test      # plays the real app in Chromium via the window.__pt1 debug hook
-PT1_URL=https://semantic-keyboard.pt1-lab.workers.dev npx playwright test   # the same, against a deployed copy
+npx vitest run           # the tokenizer and model match the Python reference
+npx playwright test      # plays the real app in Chromium
 ```
+
+Set `PT1_URL` to run the Playwright tests against a deployed copy.
 
 ## Deploy
 
 ```
-pnpm run deploy          # type-checks, builds and deploys the Worker to Cloudflare
+pnpm run deploy          # type-checks, builds and deploys to Cloudflare
 ```
 
-Use `pnpm run deploy`: plain `pnpm deploy` is a built-in pnpm command and fails here.
+(`pnpm deploy` without `run` is a different, built-in pnpm command.)
 
-## Layout
+## Where things are
 
 | path | what |
 |---|---|
-| `src/engine/tokenizer.ts` | BERT WordPiece tokenizer, matching Hugging Face `tokenizers` exactly |
-| `src/engine/scorer.ts` | asks the model a question, returns calibrated probabilities |
-| `src/engine/lexicon.ts` | word ratings and vectors, nearest neighbours |
-| `src/engine/brain.ts` | candidates, per-key choice and scoring, coherence spread |
-| `src/engine/echo.ts` | echoes: a repeated motif replays the earlier moves |
-| `src/engine/engine.worker.ts` | loads everything and thinks ahead off the main thread |
-| `src/engine/audio.ts` | the keyboard's reed voice |
-| `src/session/` | one performance: the word chain, key presses waiting for words, undo, Select (`session.ts`), and the React hooks around it (Memory / One Key, the demo) |
-| `src/hooks/` | layout measuring and passing notices |
-| `src/components/` | the PT-1 drawing (CSS), the stage, charts, history and the "What?" panel |
-| `src/lib/` | shared wording, note names, label placement, motion classes |
-| `space/` | the Hugging Face Space "Ask about words", built with `pnpm space:build` |
+| `src/engine/` | the model, tokenizer, word data, choosing words, and the keyboard's sound |
+| `src/session/` | one performance: the words played so far, undo, Select, Memory, One Key and the demo |
+| `src/components/` | the keyboard drawing, the page, charts, history and the "What?" panel |
+| `src/hooks/`, `src/lib/` | layout and shared helpers |
+| `space/` | the Hugging Face Space [Ask about words](https://huggingface.co/spaces/actuallywolverine/ask-about-words) (`pnpm space:build`) |
 
-Live at [semantic-keyboard.justinleeirizarry.com](https://semantic-keyboard.justinleeirizarry.com).
+## Credits
 
-The PT-1 drawing (`src/components/keyboard.css`) is by [Sarah Fossheim](https://fossheim.io/), from their
-[CSS PT-1 on CodePen](https://codepen.io/fossheim/pen/VweaNYW), adapted here to play.
+- **Keyboard drawing:** [Sarah Fossheim](https://fossheim.io/), from their
+  [CSS PT-1 on CodePen](https://codepen.io/fossheim/pen/VweaNYW), adapted here so it can be played.
+- **Inspiration:** the Casio PT-1.
+- **Model and data:** see the [model card](https://huggingface.co/actuallywolverine/toney-soprano) for sources.
+- **Fonts:** Montserrat (SIL OFL) for the keyboard's lettering. The live site also uses Satoshi, which isn't
+  included here because of its licence; without it the page uses your system font.
 
-Model credits: see the pt1-system-one model card (Warriner et al., LWOW, GloVe, ConceptNet Numberbatch, wordfreq,
-all-MiniLM-L6-v2, ratings generated with Claude). Fonts: Satoshi (Indian Type Foundry) on the live site, not in
-this repo -- put `Satoshi-Variable.ttf` in `public/fonts/` to use it, otherwise the page falls back to system fonts;
-Montserrat (OFL) for the keyboard's lettering.
+## Licence
 
-Licence: MIT for the code (`LICENSE`); the model files on Hugging Face carry their own licences.
+The code is MIT (`LICENSE`). The model files on Hugging Face have their own licences, listed on the model card.
