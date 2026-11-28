@@ -4,7 +4,7 @@ A browser instrument inspired by the Casio PT-1 whose keys play **words instead 
 word that continues the chain played so far, and low keys say deeper, darker words than high keys. Everything runs
 in the player's browser: no server, no API calls.
 
-The model and data come from [pt1-system-one](../pt1-system-one): a 23 MB "System One" model (MiniLM, int8 ONNX)
+The model and data come from [pt1-system-one](https://github.com/justinleeirizarry/pt1-system-one): a 23 MB "System One" model (MiniLM, int8 ONNX)
 that scores options for a question in one pass, plus per-word ratings and word vectors.
 
 ## How a key press works
@@ -72,7 +72,12 @@ Use `pnpm run deploy`: plain `pnpm deploy` is a built-in pnpm command and fails 
 | `src/lib/` | shared wording, note names, label placement, motion classes |
 | `space/` | the Hugging Face Space "Ask about words", built with `pnpm space:build` |
 
-Credits: see the pt1-system-one model card (Warriner et al., LWOW, GloVe, ConceptNet Numberbatch, wordfreq,
+Live at [semantic-keyboard.justinleeirizarry.com](https://semantic-keyboard.justinleeirizarry.com).
+
+The PT-1 drawing (`src/components/keyboard.css`) is by [Sarah Fossheim](https://fossheim.io/), from their
+[CSS PT-1 on CodePen](https://codepen.io/fossheim/pen/VweaNYW), adapted here to play.
+
+Model credits: see the pt1-system-one model card (Warriner et al., LWOW, GloVe, ConceptNet Numberbatch, wordfreq,
 all-MiniLM-L6-v2, ratings generated with Claude). Fonts: Satoshi (Indian Type Foundry) on the live site, not in
 this repo -- put `Satoshi-Variable.ttf` in `public/fonts/` to use it, otherwise the page falls back to system fonts;
 Montserrat (OFL) for the keyboard's lettering.
