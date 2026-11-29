@@ -8,7 +8,7 @@ export default function PlayHistory({ history }: { history: PlayedNote[] }) {
       {recent.map((item, i) => (
         // one grid per row so notes and words line up; only the newest row fades in (opacity only: runs every press)
         <li
-          key={item.timestamp}
+          key={item.id}
           className={`grid grid-cols-[2.75rem_minmax(0,1fr)] sm:grid-cols-[3.5rem_minmax(0,1fr)] items-baseline py-1.5 sm:py-2
                       border-b border-rule last:border-b-0 ${i === 0 ? "animate-in fade-in-0 duration-150" : ""}`}
         >

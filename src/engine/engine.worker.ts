@@ -42,15 +42,22 @@ const letMessagesIn = () => new Promise((r) => setTimeout(r, 0));
 
 async function init(base: string) {
   const t0 = performance.now();
-  const get = (f: string) => fetch(base + f);
+  const root = base.endsWith("/") ? base : `${base}/`;
+  const get = async (f: string) => {
+    const res = await fetch(root + f);
+    if (!res.ok) throw new Error(`Failed to load ${f} (${res.status} ${res.statusText})`);
+    const ct = res.headers.get("content-type") ?? "";
+    if (ct.includes("text/html")) throw new Error(`Missing model file ${f} (got HTML fallback instead of model data)`);
+    return res;
+  };
   // directions are optional (older bundles): without them echoes are off
   const optional = <T,>(p: Promise<T>) => p.catch(() => null);
   const [ratings, vectors, vecData, dirMeta, dirData] = await Promise.all([
     get("word_ratings.json").then((r) => r.json()),
     get("word_vectors.json").then((r) => r.json()),
     get("word_vectors.bin").then((r) => r.arrayBuffer()),
-    optional(get("word_directions.json").then((r) => (r.ok ? r.json() : null))),
-    optional(get("word_directions.bin").then((r) => (r.ok ? r.arrayBuffer() : null))),
+    optional(get("word_directions.json").then((r) => r.json())),
+    optional(get("word_directions.bin").then((r) => r.arrayBuffer())),
   ]);
   lex = new Lexicon(ratings, vectors, vecData, dirMeta && dirData ? { meta: dirMeta, data: dirData } : null);
   post({ type: "ready", part: "lexicon", ms: performance.now() - t0, dims: lex.directions?.dims });
@@ -58,7 +65,7 @@ async function init(base: string) {
   // threads need a cross-origin isolated page (COOP/COEP headers)
   const threads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
   ort.env.wasm.numThreads = threads;
-  if (threads > 1) ort.env.wasm.wasmPaths = { mjs: ortLoader, wasm: ortWasm };
+  ort.env.wasm.wasmPaths = { mjs: ortLoader, wasm: ortWasm };
   const [tok, temps, modelBytes] = await Promise.all([
     get("tokenizer.json").then((r) => r.json()),
     get("temps.json").then((r) => r.json()),

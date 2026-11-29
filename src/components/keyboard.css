@@ -14,6 +14,10 @@
   height: 260px;
   margin: 0 auto;
   border-radius: 4px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
   background-color: #efefe7;
   background-image: linear-gradient(90deg, #efefe7, #f4f3ee);
   position: relative;

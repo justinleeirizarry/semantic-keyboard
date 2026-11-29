@@ -18,5 +18,5 @@ for questions about words. Give it a state, a question and some options: it retu
 spreads them out when there's no right answer.
 
 The model runs in your browser with onnxruntime-web, so nothing you type leaves your device. The page is built from
-`space/` in the [Semantic Keyboard](https://semantic-keyboard.justinleeirizarry.com) repository, which plays the same
+`space/` in the [Semantic Keyboard](https://github.com/justinleeirizarry/semantic-keyboard) repository, which plays the same
 model with a melody.

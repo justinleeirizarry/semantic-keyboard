@@ -6,16 +6,18 @@ it runs entirely in your browser: nothing is sent anywhere.
 
 **Play it at [semantic-keyboard.justinleeirizarry.com](https://semantic-keyboard.justinleeirizarry.com).**
 
+![Semantic Keyboard](public/og-image.png)
+
 The model is trained in [pt1-system-one](https://github.com/justinleeirizarry/pt1-system-one) and published on
 Hugging Face as [Toney Soprano](https://huggingface.co/actuallywolverine/toney-soprano).
 
 ## How a key press works
 
-There are two ways to play, switched at the top of the page.
+There are two ways to play:
 
 **Melody (the default): the shape of your tune steers the words.** A small step from the last key (two semitones or
 less) gives a closely related word, a medium step a loosely related one, and a big leap something far away. Going up
-makes words brighter and higher; going down makes them darker and lower. It never picks near-synonyms.
+makes words brighter; going down makes them darker. It never picks near-synonyms.
 
 **Pitch: low keys, low words.** Each key wants words of a fixed pitch, from dark at the bottom to bright at the top.
 
@@ -27,11 +29,12 @@ every note, so a key press usually gets its word instantly. The "What?" panel sh
 
 ```
 pnpm install
+pnpm model:download      # fetches the model files from Hugging Face into public/model/
 pnpm dev
 ```
 
-The model files aren't in this repo. Download them from
-[Hugging Face](https://huggingface.co/actuallywolverine/toney-soprano/tree/main) into `public/model/`, or set
+The model files aren't in this repo. `pnpm model:download` pulls them from
+[Hugging Face](https://huggingface.co/actuallywolverine/toney-soprano/tree/main) into `public/model/`, or you can set
 `VITE_MODEL_BASE` to a URL that serves them.
 
 ## Tests

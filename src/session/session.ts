@@ -10,7 +10,7 @@ import type { Sliders } from "../components/Keyboard";
 import { debug } from "./debug";
 import { stepTag } from "./stepTag";
 
-export interface PlayedNote { key: number; note: string; word: string; timestamp: number; tag?: string;
+export interface PlayedNote { id: number; key: number; note: string; word: string; timestamp: number; tag?: string;
                              bySimilarity?: boolean;    // the model hadn't answered yet
                              choice?: number }          // after Select: index into the key's alternatives
 
@@ -40,6 +40,7 @@ export class Session {
   private view: SessionView;
   private worker: Worker | null = null;
   private seq = 0;
+  private noteId = 0;
   private chain: string[] = [];
   private played: string[] = [];        // note per chain word, for echoes
   private prevNote: string | null = null;
@@ -210,7 +211,7 @@ export class Session {
     this.prevNote = note;
     this.view.lastKey(key);
     Object.assign(debug(), { chain: this.chain, lastDecision: d });
-    this.setHistory([...this.history, { key, note, word: d.word, timestamp: Date.now(), tag: stepTag(d, from),
+    this.setHistory([...this.history, { id: ++this.noteId, key, note, word: d.word, timestamp: Date.now(), tag: stepTag(d, from),
                                         bySimilarity: d.source === "fallback" }]);
     const c = r?.candidates.find((x) => x.word === d.word);
     this.view.contour((pts) => {

@@ -38,6 +38,7 @@ function chain(c: AudioContext): AudioNode {
 export function playNote(note: string, volume: number) {
   ctx ??= new AudioContext();
   const c = ctx;
+  if (c.state === "suspended") void c.resume();
   out ??= chain(c);
   if (!pulse) {
     const n = 32, re = new Float32Array(n), im = new Float32Array(n);

@@ -12,7 +12,7 @@ const isolation = {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), cloudflare()],
+  plugins: [react(), tailwindcss(), ...(process.env.VITEST ? [] : [cloudflare()])],
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['onnxruntime-web'] },
   server: { headers: isolation },

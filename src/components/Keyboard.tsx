@@ -57,7 +57,7 @@ export default function Keyboard({ onKeyPress, onButton, sliders, onSliderChange
   const handleButtonPress = (buttonId: string) => {
     setPressedButtons((prev) => ({ ...prev, [buttonId]: true }));
     onButton?.(buttonId);
-    setTimeout(() => setPressedButtons((prev) => ({ ...prev, [buttonId]: false })), 1000);
+    setTimeout(() => setPressedButtons((prev) => ({ ...prev, [buttonId]: false })), 180);
   };
 
   const handleKeyPress = (index: number) => {

@@ -1,5 +1,5 @@
 {
-  "name": "pt1",
+  "name": "semantic-keyboard",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -9,11 +9,11 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "deploy": "tsc -b && cf deploy",
+    "model:download": "node scripts/download-model.mjs",
     "space:dev": "vite --config space/vite.config.ts",
     "space:build": "vite build --config space/vite.config.ts"
   },
   "dependencies": {
-    "gsap": "^3.13.0",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
